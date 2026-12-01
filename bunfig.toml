@@ -1,0 +1,5 @@
+# bun fmt (replaces Prettier)
+[fmt]
+printWidth = 130
+singleQuote = true
+trailingComma = "all"

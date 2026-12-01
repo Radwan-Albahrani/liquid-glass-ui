@@ -1,0 +1,130 @@
+# Design notes
+
+How the kit is built and why, what was measured, and what still needs a real device.
+
+## Layering
+
+1. **UI SDK** owns behaviour, unchanged. Each component file imports UI SDK's parts and gives them a look through `data-*` state attributes and the CSS variables UI SDK sets, like `--segmented-control-indicator-*`, `--active-tab-*`, `--transform-origin`, `--drawer-progress` and `--toast-*`. Nothing re-implements a role, a key map or focus handling. The only behaviour the kit adds is dragging the segmented thumb. On release it checks the nearest item through UI SDK's own controller.
+2. **Glisse** owns the material, and only that. `GlassLayer` is Glisse's `Glass`, placed as the first child of a UI SDK part (absolute, `inset: 0`, `z-index: -1`, `border-radius: inherit`). Its tint, blur and saturation come from our tokens through Glisse's `--lg-glass`, `--lg-blur` and `--lg-saturate`. No Glisse component is used.
+3. **Motion** is ours: `src/motion/spring.ts` (closed form), `indicator.ts` (the liquid selection) and `liquid.ts` (wires an indicator to UI SDK's measurements).
+
+Why the material is a child layer rather than the part itself:
+
+- **Opacity.** An `opacity` below 1 (or a `filter`) on an element turns it into a backdrop root, so the glass inside it frosts nothing until the fade ends and then pops. Popups therefore animate `transform` on the part, and fade the material and the content as separate children.
+- **Element ownership.** The part keeps its element (`button`, `[role=menu]`, `dialog`) and its ARIA.
+
+## Components and the UI SDK part each wraps
+
+| File                                                            | Wraps                                                                                                              | Glass                                                             |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `Glass.tsx`                                                     | none: `GlassLayer`, `Glass`, `setSolid`/`useSolid`, press swell                                                    | the material                                                      |
+| `Button.tsx`                                                    | `button` (`Button`, `FloatingButton`, `buttonLook`/`ButtonFace` for other parts that look like buttons)            | glass pill and circle; filled, tinted, plain and danger are solid |
+| `SegmentedControl.tsx`                                          | `segmented-control`; its `SegmentedControlIndicator` measures, and our pill lives inside it                        | optional capsule                                                  |
+| `Tabs.tsx`                                                      | `tabs`; `TabsIndicator` measures                                                                                   | optional capsule                                                  |
+| `Menu.tsx`                                                      | `menu`, including `MenuContextTrigger`; also exports `popupMotion`, shared by every popup                          | thick, flat                                                       |
+| `Sheet.tsx`                                                     | `drawer` (snap points, drag, rubber band and physics are UI SDK's); `SheetOutlet` = `DrawerOutlet` scales the page | thick                                                             |
+| `Dialog.tsx`                                                    | `dialog`, `alert-dialog` (`ConfirmDialog`)                                                                         | thick, flat                                                       |
+| `Toast.tsx`                                                     | `toast` (region, stacking variables, swipe)                                                                        | thick                                                             |
+| `Popover.tsx`                                                   | `popover`, `tooltip`                                                                                               | thick / regular, flat                                             |
+| `Select.tsx`                                                    | `select`                                                                                                           | thick, flat                                                       |
+| `Toolbar.tsx`                                                   | `toolbar`                                                                                                          | groups are capsules                                               |
+| `Field.tsx`                                                     | `field`, `input` (`InputGroup`, `InputClear`), `textarea`                                                          | `SearchField glass` only                                          |
+| `Switch.tsx`                                                    | `switch`                                                                                                           | solid                                                             |
+| `Choice.tsx`                                                    | `checkbox`, `radio`, `toggle` (`ChipGroup`)                                                                        | solid                                                             |
+| `Progress.tsx`                                                  | `progress`, `meter`                                                                                                | solid                                                             |
+| `Avatar.tsx`                                                    | `avatar`                                                                                                           | solid                                                             |
+| `Collapsible.tsx`                                               | `collapsible` (`Disclosure`)                                                                                       | solid                                                             |
+| `TopBar.tsx`                                                    | none: `TopBar`, `LargeTitle`, `ScrollEdge`, `useScrollFrame`                                                       | circles come from `Button`                                        |
+| `Sidebar.tsx`                                                   | none: links with `aria-current`, plus the liquid selection                                                         | panel                                                             |
+| `Card.tsx`, `List.tsx`, `Badge.tsx`, `Skeleton.tsx`, `Icon.tsx` | none                                                                                                               | solid content                                                     |
+
+Coverage compared with a typical app shell: Dialog/ConfirmDialog, Switch, Checkbox, Select, Tooltip/Popover, Collapsible/FoldRow (`Disclosure`), Pill/Badge/Count/Tag, Card, Row/List, Progress/Meter, Tabs, Segments, Toast, Field/Input/Textarea, Avatar and Skeleton are all here. Not yet here: a command palette, pagination, a table and a date picker. Each would be a themed UI SDK part, the same way.
+
+## The liquid selection
+
+- **Where it goes.** UI SDK's indicator part measures the selected item into CSS variables, fractional widths included, and measures again when the item or the control resizes. `liquid.ts` watches those variables (a `MutationObserver` on the part's `style`, plus a `ResizeObserver`) and reads them with `getComputedStyle`.
+- **What counts as a new selection.** Attributes and measurements can land in either order, so the selection is decided by which item sits under the measured box (`itemAt`). A new item travels; the same item at a new size is re-placed without travel.
+- **How it's drawn.** The pill element is given the target size once per move (a layout write on one absolutely positioned element, not per frame). Every frame only sets `transform: translate() scale()`, built from five springs:
+  - the leading edge, on the `lead` spring;
+  - the trailing edge, on the slower `trail` spring;
+  - the top and the bottom, on `cross`;
+  - `lift`.
+- **The stretch.** The two edges arrive at different times, so the pill stretches toward its target and contracts as it lands. While stretched it thins by up to 14%, as a drop of liquid would.
+- **The lift.** `lift` grows the pill by 10% and cross-fades its opaque thumb into a clear lens. It sets down once 65% of the way there, so the pill lands as a solid thumb.
+- **At rest it's exact.** Settled springs snap to their target, so the scale is exactly 1.
+- **The Glisse bug this replaces.** Glisse's segmented control drew its pill past the last segment at full width. Ours is measured by UI SDK. `e2e/run.mjs` asserts the pill's rect equals the checked segment's rect within 1px: full width and intrinsic, every segment, four segments, after a resize, in Chromium and WebKit, at 393 and 1440 px. All 44 checks pass, the largest error being 0.018px.
+
+## Motion constants
+
+| Spring                 | Response (s) | Damping ratio | Stiffness / damping (mass 1) | Settles      | Used for                                                                 |
+| ---------------------- | ------------ | ------------- | ---------------------------- | ------------ | ------------------------------------------------------------------------ |
+| `lead`                 | 0.26         | 0.80          | 584 / 38.7                   | 375 ms       | the pill's leading edge                                                  |
+| `trail`                | 0.42         | 0.86          | 224 / 25.7                   | 558 ms       | the pill's trailing edge                                                 |
+| `cross`                | 0.32         | 0.90          | 386 / 35.3                   | 342 ms       | the pill's other axis                                                    |
+| `lift`                 | 0.30         | 0.70          | 439 / 29.3                   | 479 ms       | thumb into lens                                                          |
+| `glide` / `glideTrail` | 0.20 / 0.26  | 0.92 / 0.94   | 987 / 57.8, 584 / 45.4       | 233 / 321 ms | menu and select highlight                                                |
+| `pop`                  | 0.38         | 0.74          | 273 / 24.5                   | 517 ms       | popups grow from their anchor, about 3% overshoot                        |
+| `dismiss`              | 0.20         | 1.00          | 987 / 62.8                   | 304 ms       | popups leave                                                             |
+| `toast`                | 0.50         | 0.80          | 158 / 20.1                   | 679 ms       | toasts arrive and restack; progress fills                                |
+| `press`                | 0.24         | 0.58          | 685 / 30.4                   | 421 ms       | press swell (1.08 for circles, 1.04 for pills), switch thumb, check mark |
+
+- **Popups** start at `scale(0.3)` from `--transform-origin`, the trigger or the press point. They leave to `scale(0.5)`. The content fades in over 220 ms with a 4px content blur, the glass layer over 140 ms. The blur is a `filter` on the menu's text layer, never on a backdrop.
+- **Large title** (scroll-linked, rAF): `p = scrollTop / titleHeight`.
+  - The large title scales to `1 - 0.12p` and fades over `smoothstep(0.3, 0.8, p)`.
+  - The bar title fades in over `smoothstep(0.55, 1, p)`, rising 8px and growing from 0.94.
+  - Pulled past the top, the large title grows by up to 6%.
+- **Edge blur.** Five stacked `backdrop-filter` bands (1, 2, 4, 8 and 16 px), each masked to its own band, plus a wash of the page colour. They fade in as content scrolls under them, using the opacity of the blurred element itself. Blur radii never animate.
+- **Reduced motion.** Springs jump to their end (`createSpring` checks on every `set`). Every transition has a `0s` branch under `prefers-reduced-motion`, and the skeleton shimmer stops.
+
+## Contrast
+
+`src/tokens/contrast.test.ts` reads the tokens and checks both themes:
+
+- **Glass, worst case.** No blur, tint over pure black (light theme) or pure white (dark theme):
+  - labels on regular glass (0.74 tint) reach 4.5:1;
+  - muted, accent and destructive text on thick glass (0.86) reach 4.5:1.
+- **Content text.** fg, muted, faint, accent and the tone inks reach 4.5:1 on the page and on panels, each tone on its own tint, and white on fills.
+
+The test caught one real failure while it was being written: the dark destructive ink on thick glass, now fixed.
+
+## Budgets
+
+- **Phone:** back, more, segmented control and floating button, plus one transient (menu, sheet, toast or dialog). That is 5.
+- **Desktop:** sidebar, back, title, segmented control, search and more, plus one transient. That is 7.
+- **Edge blur:** five layers at the top and five at the bottom. It isn't counted as a surface, but it is the first thing to cut (to three layers) if scrolling stutters on a device.
+
+## What vice-city-ui gave this kit
+
+- **One file per component.** Each file re-exports UI SDK's parts under the kit's names, with their composition intact, so a consumer writes `<Menu><MenuTrigger/><MenuContent><MenuItem/>…` just as in UI SDK.
+- **A shared class-merge helper** (`merge.ts`, like its `class-names.ts`), so caller classes and UI SDK's state-function `className` both keep working.
+- **Kit tokens in one place.** Here that is StyleX `defineVars`, not a CSS file, so `createTheme` works.
+- **A catalogue and a harness.** The catalogue shows every component with live controls; the harness (`harness.html?c=<id>`) mounts one entry alone for tests and screenshots.
+- **Behaviour tests per component** that query by role and name.
+
+Not taken: its CSS files and BEM classes (StyleX instead), its game-screen layer, and its snap-not-slide indicator. Ours slides on springs.
+
+## Verified here
+
+- **Static checks:** `bun run verify` (typecheck, oxlint with type info and the StyleX rules, format check) and `bun run test` (Vitest: spring maths against a numerical solution, frame-rate independence, velocity kept on retarget, easing tokens in sync, contrast, the indicator landing exactly and stretching, and role/keyboard checks for each component).
+- **Pill alignment:** `node e2e/run.mjs`, in Chromium 159 and WebKit 27.2 (Windows builds).
+- **Screenshots:** `node e2e/shoot.mjs chromium,webkit,iossim`, light and dark, at 393×852@3x and 1440×900. `iossim` is Chromium with an iPhone Safari user agent, so Glisse takes its WebKit code path while the blur still paints. The Windows WebKit build paints no `backdrop-filter` at all, so its shots show tint without frost.
+
+## Needs a real iPhone (and a Mac)
+
+1. **The WebKit bend over live DOM.** Glisse's canvas painter bends the marked feed under the circles, the segmented control and the floating button. Check the menus too: they are `flat` by design and should look frosted, not bent.
+2. **Motion feel at 120 Hz:**
+   - the pill's stretch and lens (is a 10% lift too much on a 36px thumb?);
+   - drag-to-select on the thumb with `touch-action: pan-y`;
+   - menu pop overshoot;
+   - the sheet with UI SDK's scroll-snap driver: detents, rubber band, and the page scaling at the large detent.
+3. **Scroll performance with both edge blurs** (ten backdrop layers) plus four glass controls, recorded in a Safari timeline. Drop to three layers per edge if frames drop.
+4. **Long-press:**
+   - the context menu opens instead of iOS's callout (`-webkit-touch-callout: none` is on the trigger);
+   - the card lifts;
+   - text selection elsewhere still works.
+5. **The Safari tab:**
+   - the floating button clears Safari's bottom bar in the compact, bottom and top tab layouts;
+   - the bar tint follows `body`;
+   - nothing jumps when the keyboard closes (the search dialog).
+6. **Accessibility settings:** Increase Contrast turns the glass solid, and the Solid switch works with Reduce Motion both on and off.
+7. **Mac Chrome:** refraction frame rate with the sidebar, toolbar and a menu open. Glisse frosts surfaces larger than 80,000 px² without bending them, which includes the sidebar.

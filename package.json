@@ -1,0 +1,84 @@
+{
+  "name": "liquid-glass-ui-sdk",
+  "version": "0.1.0",
+  "description": "Liquid Glass components for React, themed on UI SDK: behaviour from UI SDK, glass from Glisse, spring motion and StyleX tokens.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "keywords": [
+    "liquid glass",
+    "ui-sdk",
+    "stylex",
+    "react",
+    "components",
+    "ios",
+    "glass"
+  ],
+  "browserslist": [
+    "chrome >= 123",
+    "edge >= 123",
+    "safari >= 17.5",
+    "ios_saf >= 17.5",
+    "firefox >= 120"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./base.css": "./src/base.css",
+    "./tokens.stylex": "./src/tokens/tokens.stylex.ts",
+    "./motion.stylex": "./src/tokens/motion.stylex.ts",
+    "./motion": "./src/motion/index.ts"
+  },
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/showcase",
+    "!src/test"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "bun run verify && vite build && bun run demo",
+    "demo": "vite build --config vite.demo.config.ts && bun scripts/inline-demo.ts",
+    "verify": "bun run typecheck && bun run lint && bun run format:check",
+    "typecheck": "bun check --no-script",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "bun fmt --no-script",
+    "format:check": "bun fmt --no-script --check",
+    "test": "vitest run",
+    "e2e": "node e2e/run.mjs"
+  },
+  "peerDependencies": {
+    "@stylexjs/stylex": "0.19.2",
+    "@ui-sdk/core": "0.1.0-beta.19",
+    "@ui-sdk/react": "0.1.0-beta.19",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "glisse": "1.0.2"
+  },
+  "devDependencies": {
+    "@stylexjs/eslint-plugin": "0.19.2",
+    "@stylexjs/stylex": "0.19.2",
+    "@stylexjs/unplugin": "0.19.2",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.13",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@ui-sdk/core": "0.1.0-beta.19",
+    "@ui-sdk/react": "0.1.0-beta.19",
+    "@vitejs/plugin-react": "6.3.0",
+    "jsdom": "31.0.1",
+    "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "playwright": "1.65.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}
