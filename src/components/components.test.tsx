@@ -87,6 +87,28 @@ describe('Menu', () => {
     await user.click(within(menu).getByRole('menuitem', { name: 'Archive' }));
     expect(archive).toHaveBeenCalled();
   });
+
+  it('shows the gliding highlight in a menu that opens after it mounted', async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu>
+        <MenuTrigger aria-label="More">…</MenuTrigger>
+        <MenuContent>
+          <MenuItem>Archive</MenuItem>
+          <MenuItem>Share</MenuItem>
+        </MenuContent>
+      </Menu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const menu = screen.getByRole('menu');
+    await user.hover(within(menu).getByRole('menuitem', { name: 'Share' }));
+    const highlight = within(menu)
+      .getByRole('menuitem', { name: 'Share' })
+      .parentElement?.querySelector(':scope > [aria-hidden]');
+    await vi.waitFor(() => {
+      expect(highlight).toHaveAttribute('style', expect.stringContaining('opacity: 1'));
+    });
+  });
 });
 
 describe('Sheet', () => {

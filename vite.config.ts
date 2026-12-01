@@ -9,6 +9,8 @@ const stylexPlugin = (process.env.VITEST ? stylex.rollup() : stylex.vite()) as P
 const TARGETS = ['chrome123', 'edge123', 'firefox120', 'safari17.5', 'ios17.5'];
 
 export default defineConfig({
+  // GitHub Pages serves the site under /liquid-glass-ui/; the Pages workflow sets BASE_PATH.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [stylexPlugin, react()],
   build: {
     outDir: 'dist',

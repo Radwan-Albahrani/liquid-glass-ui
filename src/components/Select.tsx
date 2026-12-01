@@ -105,6 +105,19 @@ export function SelectContent({
   children,
   ...props
 }: ComponentProps<typeof ContentPart> & { children?: ReactNode }) {
+  const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, popupMotion.surface);
+  return (
+    <ContentPart sideOffset={6} {...props} {...merge(own, { className, style })}>
+      <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
+        <GlassLayer weight="thick" flat />
+      </span>
+      <SelectList>{children}</SelectList>
+    </ContentPart>
+  );
+}
+
+// Its own component so it mounts with each opening: the popup renders its children only while open.
+function SelectList({ children }: { children?: ReactNode }) {
   const list = useRef<HTMLDivElement>(null);
   const highlight = useRef<HTMLSpanElement>(null);
   useLiquid(list, highlight, {
@@ -117,17 +130,11 @@ export function SelectContent({
       return item ? { box: boxWithin(item, el), key: item } : null;
     },
   });
-  const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, popupMotion.surface);
   return (
-    <ContentPart sideOffset={6} {...props} {...merge(own, { className, style })}>
-      <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
-        <GlassLayer weight="thick" flat />
-      </span>
-      <div ref={list} {...stylex.props(styles.list, popupMotion.content)}>
-        <span ref={highlight} {...stylex.props(styles.highlight)} aria-hidden />
-        {children}
-      </div>
-    </ContentPart>
+    <div ref={list} {...stylex.props(styles.list, popupMotion.content)}>
+      <span ref={highlight} {...stylex.props(styles.highlight)} aria-hidden />
+      {children}
+    </div>
   );
 }
 

@@ -3,18 +3,32 @@
   "version": "0.1.0",
   "description": "Liquid Glass components for React, themed on UI SDK: behaviour from UI SDK, glass from Glisse, spring motion and StyleX tokens.",
   "license": "MIT",
+  "author": "Radwan Albahrani (https://github.com/Radwan-Albahrani)",
+  "homepage": "https://radwan-albahrani.github.io/liquid-glass-ui/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Radwan-Albahrani/liquid-glass-ui.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Radwan-Albahrani/liquid-glass-ui/issues"
+  },
   "type": "module",
   "sideEffects": [
     "*.css"
   ],
   "keywords": [
     "liquid glass",
+    "liquid-glass",
+    "glass",
+    "glassmorphism",
     "ui-sdk",
     "stylex",
     "react",
+    "react-components",
     "components",
-    "ios",
-    "glass"
+    "design-system",
+    "spring-animation",
+    "ios"
   ],
   "browserslist": [
     "chrome >= 123",
@@ -39,7 +53,8 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "bun run verify && vite build && bun run demo",
+    "build": "bun run verify && bun run build:site && bun run demo",
+    "build:site": "vite build",
     "demo": "vite build --config vite.demo.config.ts && bun scripts/inline-demo.ts",
     "verify": "bun run typecheck && bun run lint && bun run format:check",
     "typecheck": "bun check --no-script",
@@ -47,7 +62,8 @@
     "format": "bun fmt --no-script",
     "format:check": "bun fmt --no-script --check",
     "test": "vitest run",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "readme-assets": "node e2e/readme-assets.mjs"
   },
   "peerDependencies": {
     "@stylexjs/stylex": "0.19.2",
