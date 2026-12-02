@@ -19,21 +19,58 @@ import {
   Pill,
   toast,
 } from '../index';
-import { radius, space } from '../tokens/tokens.stylex';
+import { radius, space, text } from '../tokens/tokens.stylex';
+import type { IconName } from '../components/Icon';
 import { PHOTO, type Item } from './sample';
 
 const styles = stylex.create({
   feed: { display: 'grid', gap: space.lg },
   grid: { gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', alignItems: 'start' },
-  block: (bg: string) => ({
+  // bright tiles between cards, so the glass has colour to bend and frost; laid out as a status, not a banner
+  tile: (from: string, to: string) => ({
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.lg,
     borderRadius: radius.lg,
-    padding: space.xl,
+    paddingBlock: space.lg,
+    paddingInline: space.xl,
     color: '#fff',
-    fontWeight: 700,
-    fontSize: 20,
-    backgroundColor: bg,
+    backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
   }),
+  tileIcon: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    width: 36,
+    height: 36,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgb(255 255 255 / 0.2)',
+  },
+  tileText: { display: 'grid', gap: space.xxs, minWidth: 0 },
+  tileTitle: { fontSize: text.body, fontWeight: 600, lineHeight: 1.25 },
+  tileNote: { fontSize: text.footnote, lineHeight: 1.3, opacity: 0.85 },
 });
+
+const TILES: Record<number, { key: string; icon: IconName; title: string; note: string; from: string; to: string }> = {
+  1: { key: 't1', icon: 'disk', title: '1 alert open', note: 'build-02 is at 91% of its disk', from: '#d1281f', to: '#e8590c' },
+  4: { key: 't2', icon: 'check', title: 'All 6 workers online', note: 'Checked 2 min ago', from: '#1a7f37', to: '#2f9e44' },
+  6: { key: 't3', icon: 'bot', title: '3 agents running', note: 'Courier, Scout and Ledger', from: '#0062cc', to: '#5f3dc4' },
+};
+
+function StatusTile({ icon, title, note, from, to }: (typeof TILES)[number]) {
+  return (
+    <div {...stylex.props(styles.tile(from, to))}>
+      <span {...stylex.props(styles.tileIcon)}>
+        <Icon name={icon} size={20} />
+      </span>
+      <span {...stylex.props(styles.tileText)}>
+        <span {...stylex.props(styles.tileTitle)}>{title}</span>
+        <span {...stylex.props(styles.tileNote)}>{note}</span>
+      </span>
+    </div>
+  );
+}
 
 const tone = { approval: 'accent', alert: 'bad', agent: 'ok', photo: 'info' } as const;
 const word = { approval: 'Approval', alert: 'Alert', agent: 'Agent', photo: 'Shared' } as const;
@@ -122,25 +159,13 @@ function FeedCard({ item, onReview }: { item: Item; onReview: (item: Item) => vo
 export function Feed({ items, wide, onReview }: { items: Item[]; wide?: boolean; onReview: (item: Item) => void }) {
   return (
     <div {...stylex.props(styles.feed, wide && styles.grid)}>
-      {items.map((item, i) => [
-        <FeedCard key={item.id} item={item} onReview={onReview} />,
-        // bright solid blocks between cards, so the glass has colour to bend and frost
-        i === 1 ? (
-          <div key="b1" {...stylex.props(styles.block('#d1281f'))}>
-            build-02 · disk 91%
-          </div>
-        ) : null,
-        i === 4 ? (
-          <div key="b2" {...stylex.props(styles.block('#1a7f37'))}>
-            All 6 workers online
-          </div>
-        ) : null,
-        i === 6 ? (
-          <div key="b3" {...stylex.props(styles.block('#0062cc'))}>
-            3 agents running
-          </div>
-        ) : null,
-      ])}
+      {items.map((item, i) => {
+        const tile = TILES[i];
+        return [
+          <FeedCard key={item.id} item={item} onReview={onReview} />,
+          tile ? <StatusTile {...tile} key={tile.key} /> : null,
+        ];
+      })}
     </div>
   );
 }

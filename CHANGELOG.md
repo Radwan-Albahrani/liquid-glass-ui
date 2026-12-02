@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.1] - 2026-12-02
+
+### Added
+
+- `SelectItem` takes `description`: a quieter line under the item's text, in the list only. UI SDK's item text shows the item's label, so children put beside it never showed.
+- `SidebarItem` takes `trailing`: what else ends the row (a quiet count, a state), unstyled; `badge` stays the red count. A long name now ends in an ellipsis instead of pushing the end out.
+- `ConfirmDialog` takes `confirmProps` for the confirming button, such as `data-agent-confirm` so an AI agent leaves it to the person.
+- `e2e/prod.mjs` (`bun run e2e:prod`): checks the production build, served by `vite preview`, for console errors, Glisse's stylesheet, hidden first-press copies off their controls and lens labels showing outside a hold, on the catalogue, the demo and every harness entry, phone and desktop. CI runs it after `build:site`, and the Pages workflow before it deploys.
+
+### Fixed
+
+- A production build of an app using the kit dropped Glisse's stylesheet: `package.json` named only CSS files as side effects, so bundlers tree-shook the module that inserts it, and segmented controls, tabs, the tab bar and the switch drew their lens copies as plain text. `src/glisse/index.ts` is now listed.
+- Faint copies of button labels ("Review", "Delete") showed between cards and over other sections for the first seconds after a page loaded, with a huge pale capsule behind them. The press draws a button's first press ahead on a hidden copy laid over the button by absolute position; filled, tinted, plain and danger buttons aren't positioned, so the copy was laid over the page instead, stretched to its size. The button now holds the copy while it's there.
+- The demo's coloured blocks between cards ("build-02 · disk 91%" on a full-width red bar, repeating the alert card above it) are status tiles: an icon, a title and a quieter line, on a gradient that still gives the glass colour to bend.
+- The demo's desktop bar: the segmented control sat 5.6px above the circles and the search field beside it (4.2px in 0.1.0); it's centred on them now.
+
 ## [0.2.0] - 2026-12-02
 
 ### Added
@@ -42,5 +58,6 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.1.0

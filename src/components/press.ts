@@ -166,10 +166,14 @@ export function attachPress(el: HTMLElement): () => void {
   // a first press is drawn ahead on a hidden copy, where the browser readies what a press is drawn with
   let copy: HTMLElement | null = null;
   let frame = 0;
+  // the copy is laid over the control by absolute position, so an unpositioned control holds it while it's there
+  let placed = false;
   const call = () => {
     cancelAnimationFrame(frame);
     copy?.remove();
     copy = null;
+    if (placed) el.style.removeProperty('position');
+    placed = false;
   };
   const ready = rehearsing(
     (done) => {
@@ -179,6 +183,8 @@ export function attachPress(el: HTMLElement): () => void {
       }
       const { width, height } = el.getBoundingClientRect();
       const pulled = stretches(el);
+      placed = getComputedStyle(el).position === 'static';
+      if (placed) el.style.position = 'relative';
       copy = understudy(el);
       mark(copy, true);
       copy.style.setProperty('--lg-x', '50%');

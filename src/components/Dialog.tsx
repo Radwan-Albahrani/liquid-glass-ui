@@ -149,6 +149,7 @@ export function ConfirmDialog({
   confirmLabel = 'Continue',
   cancelLabel = 'Cancel',
   destructive,
+  confirmProps,
   onAnswer,
 }: {
   open: boolean;
@@ -157,6 +158,8 @@ export function ConfirmDialog({
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** More for the confirming button, such as `data-agent-confirm` so an AI agent leaves it to the person. */
+  confirmProps?: Omit<ComponentProps<typeof AlertDialogClose>, 'value' | 'children' | 'ref'>;
   onAnswer: (ok: boolean) => void;
 }) {
   const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, styles.alert, styles.zoom);
@@ -180,6 +183,7 @@ export function ConfirmDialog({
               {cancelLabel}
             </AlertDialogClose>
             <AlertDialogClose
+              {...confirmProps}
               {...buttonLook({ variant: destructive ? 'danger' : 'filled', size: 'lg' })}
               ref={pressRef}
               value="confirm"

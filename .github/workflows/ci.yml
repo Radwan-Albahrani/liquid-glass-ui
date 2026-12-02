@@ -22,3 +22,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run verify
       - run: bun run test
+      # the production build, which the dev server can't stand in for: what bundling drops shows only here
+      - run: bun run build:site
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run e2e:prod

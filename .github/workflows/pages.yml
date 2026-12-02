@@ -30,6 +30,11 @@ jobs:
       - run: bun run build:site
         env:
           BASE_PATH: /liquid-glass-ui/
+      # the build as it will be served, checked before it goes out
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run e2e:prod
+        env:
+          BASE_PATH: /liquid-glass-ui/
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist

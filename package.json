@@ -1,6 +1,6 @@
 {
   "name": "liquid-glass-ui-sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Liquid Glass components for React, themed on UI SDK: behaviour from UI SDK, glass from Glisse, spring motion and StyleX tokens.",
   "license": "MIT",
   "author": "Radwan Albahrani (https://github.com/Radwan-Albahrani)",
@@ -14,7 +14,8 @@
   },
   "type": "module",
   "sideEffects": [
-    "*.css"
+    "*.css",
+    "./src/glisse/index.ts"
   ],
   "keywords": [
     "liquid glass",
@@ -63,6 +64,7 @@
     "format:check": "bun fmt --no-script --check",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "e2e:prod": "node e2e/prod.mjs",
     "readme-assets": "node e2e/readme-assets.mjs"
   },
   "peerDependencies": {

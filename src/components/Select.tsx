@@ -76,8 +76,17 @@ const styles = stylex.create({
     userSelect: 'none',
     opacity: { default: 1, ':is([data-disabled])': 0.5 },
   },
-  tick: { display: 'inline-flex', gridColumn: 1, color: glass.fg },
+  tick: { display: 'inline-flex', gridColumn: 1, gridRow: 1, color: glass.fg },
   text: { gridColumn: 2 },
+  // a quieter line under the text, in the list only (the trigger shows the text alone)
+  description: {
+    gridColumn: 2,
+    marginTop: -2,
+    paddingBottom: space.xs,
+    fontSize: { default: text.footnote, [media.desktop]: text.caption },
+    lineHeight: 1.35,
+    color: glass.muted,
+  },
 });
 
 export { Root as Select };
@@ -138,13 +147,21 @@ function SelectList({ children }: { children?: ReactNode }) {
   );
 }
 
-export function SelectItem({ className, style, children, ...props }: ComponentProps<typeof ItemPart> & { children?: ReactNode }) {
+/** A choice. UI SDK's item text shows its label (or its children); `description` adds a line under it in the list. */
+export function SelectItem({
+  description,
+  className,
+  style,
+  children,
+  ...props
+}: ComponentProps<typeof ItemPart> & { description?: ReactNode; children?: ReactNode }) {
   return (
     <ItemPart {...props} {...merge(stylex.props(styles.item), { className, style })}>
       <SelectItemIndicator {...stylex.props(styles.tick)}>
         <Icon name="check" size={15} strokeWidth={2.6} />
       </SelectItemIndicator>
       <SelectItemText {...stylex.props(styles.text)}>{children}</SelectItemText>
+      {description !== undefined && <span {...stylex.props(styles.description)}>{description}</span>}
     </ItemPart>
   );
 }

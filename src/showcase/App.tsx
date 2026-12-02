@@ -549,7 +549,12 @@ export function App() {
             </ToolbarGroup>
           </Toolbar>
           <ToolbarSpacer />
-          {section === 'inbox' && <Filter value={filter} onChange={setFilter} />}
+          {section === 'inbox' && (
+            // a block of its own, so the bar centres it with the circles (the control sets itself at the start)
+            <div>
+              <Filter value={filter} onChange={setFilter} />
+            </div>
+          )}
           <div {...stylex.props(styles.search)}>
             <SearchField glass aria-label="Search" placeholder="Search" />
           </div>

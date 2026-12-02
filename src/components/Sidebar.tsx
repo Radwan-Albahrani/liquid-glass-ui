@@ -80,6 +80,9 @@ const styles = stylex.create({
     fontSize: text.subhead,
     color: { default: glass.muted, ':is([aria-current="page"] *)': glass.accent },
   },
+  // the text takes the room, so what ends the row sits at the end and a long name is cut, not the row
+  text: { flexGrow: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  trailing: { display: 'inline-flex', alignItems: 'center', gap: space.xs, flexShrink: 0 },
   badge: {
     marginInlineStart: 'auto',
     minWidth: 20,
@@ -145,12 +148,21 @@ export function SidebarItem({
   current,
   icon,
   badge,
+  trailing,
   render,
   children,
   className,
   style,
   ...props
-}: PartProps<'a'> & { current?: boolean; icon?: ReactNode; badge?: ReactNode; children?: ReactNode }) {
+}: PartProps<'a'> & {
+  current?: boolean;
+  icon?: ReactNode;
+  /** A red count, as on an app icon: something there is urgent. */
+  badge?: ReactNode;
+  /** What else ends the row, unstyled: a quiet count, a state. */
+  trailing?: ReactNode;
+  children?: ReactNode;
+}) {
   return renderElement(
     'a',
     {
@@ -160,8 +172,9 @@ export function SidebarItem({
       children: (
         <>
           {icon && <span {...stylex.props(styles.icon)}>{icon}</span>}
-          <span>{children}</span>
+          <span {...stylex.props(styles.text)}>{children}</span>
           {badge !== undefined && <span {...stylex.props(styles.badge)}>{badge}</span>}
+          {trailing !== undefined && <span {...stylex.props(styles.trailing)}>{trailing}</span>}
         </>
       ),
     },

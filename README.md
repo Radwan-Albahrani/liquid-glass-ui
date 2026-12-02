@@ -53,7 +53,7 @@
 Releases are git tags. Install one straight from GitHub, together with the peer dependencies:
 
 ```sh
-bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
+bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.1
 bun add @ui-sdk/react@0.1.0-beta.19 @ui-sdk/core@0.1.0-beta.19 @stylexjs/stylex@0.19.2 react react-dom
 bun add -d @stylexjs/unplugin@0.19.2
 ```
@@ -62,9 +62,9 @@ bun add -d @stylexjs/unplugin@0.19.2
 <summary>npm, pnpm and Yarn</summary>
 
 ```sh
-npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
-pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
-yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
+npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.1
+pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.1
+yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.1
 ```
 
 Then add the same peer dependencies and `@stylexjs/unplugin` with your package manager.
@@ -372,12 +372,13 @@ bun run dev            # catalogue at /, demo at /demo.html, one component at /h
 bun run verify         # typecheck, lint (oxlint with type info and StyleX rules), format check
 bun run test           # unit and behaviour tests (Vitest, Testing Library)
 bun run e2e            # pill alignment in Chromium and WebKit (Playwright; needs the dev server)
+bun run e2e:prod       # the production build: no console errors, Glisse's stylesheet in, no stray hidden copies (after build:site)
 bun run build          # verify, build the site into dist/, then the single-file demo
 bun run demo           # dist-demo/liquid-glass.html: the demo app in one file, no network loads
 bun run readme-assets  # regenerate the README images in .github/assets (needs the dev server)
 ```
 
-Pull requests run `verify` and `test` in CI. Every push to `main` deploys the catalogue and demo to GitHub Pages.
+Pull requests run `verify`, `test` and `e2e:prod` in CI. Every push to `main` deploys the catalogue and demo to GitHub Pages, once `e2e:prod` passes on the build.
 
 ### Releasing
 
