@@ -110,6 +110,24 @@ for (const [name, engine] of [
     await centred('on the fourth tab');
     await page.addStyleTag({ content: '[data-test="scrolling"] { font-family: Georgia, serif; letter-spacing: 0.04em; }' });
     await centred('after a late font');
+    // stretched tabs: the row as wide as its container, each tab an equal share, the thumb on the chosen one
+    await page.locator('[data-test="stretch"] [role="tab"]').last().click();
+    await page.waitForTimeout(900);
+    const s = await page.evaluate(() => {
+      const bar = document.querySelector('[data-test="stretch"]');
+      const inset = parseFloat(getComputedStyle(bar).getPropertyValue('--lg-thumb-inset')) || 0;
+      const widths = [...bar.querySelectorAll('[role="tab"]')].map((tab) => tab.getBoundingClientRect().width);
+      const pill = bar.querySelector('[data-liquid-pill]').getBoundingClientRect();
+      const on = bar.querySelector('[role="tab"][data-selected]').getBoundingClientRect();
+      return {
+        fill: Math.abs(bar.getBoundingClientRect().width - bar.parentElement.getBoundingClientRect().width),
+        spread: Math.max(...widths) - Math.min(...widths),
+        thumb: Math.max(Math.abs(pill.x - on.x - inset), Math.abs(pill.width - on.width + 2 * inset)),
+      };
+    });
+    const stretched = s.fill <= 1 && s.spread <= 1 && s.thumb <= 1;
+    if (!stretched) failures++;
+    console.log(`${stretched ? 'ok  ' : 'FAIL'} ${name} ${width}px stretched tabs: ${JSON.stringify(s)}`);
     await page.close();
   }
   // under reduced motion the pill jumps: it is already in place on the next frame

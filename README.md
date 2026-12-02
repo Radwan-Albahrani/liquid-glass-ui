@@ -53,7 +53,7 @@
 Releases are git tags. Install one straight from GitHub, together with the peer dependencies:
 
 ```sh
-bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
+bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.4
 bun add @ui-sdk/react@0.1.0-beta.19 @ui-sdk/core@0.1.0-beta.19 @stylexjs/stylex@0.19.2 react react-dom
 bun add -d @stylexjs/unplugin@0.19.2
 ```
@@ -62,9 +62,9 @@ bun add -d @stylexjs/unplugin@0.19.2
 <summary>npm, pnpm and Yarn</summary>
 
 ```sh
-npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
-pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
-yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
+npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.4
+pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.4
+yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.4
 ```
 
 Then add the same peer dependencies and `@stylexjs/unplugin` with your package manager.
@@ -278,7 +278,7 @@ export const clearer = stylex.createTheme(glass, { tint: 'light-dark(rgb(250 250
   <br><sub>The segmented control at a quarter speed: a tap springs the thumb across; held, it lifts into a lens, follows the drag and settles.</sub>
 </p>
 
-**The hold lens.** Hold the selection of a `SegmentedControl`, a horizontal `TabsList` or a `TabBar`, or a `Switch`'s knob, and it lifts into a bubble of clear glass, 24px wider and 16px taller than the thumb, that magnifies the labels under it and bends and splits them at its rim. Drag it and it follows the finger (a stiffer spring while dragged); let go and the choice under it is chosen and the lens sets down there as the thumb. A quick swipe that starts on the control still scrolls the page; a press held 150 ms keeps the touch. This is Glisse's engine (`src/glisse`, vendored), driven from UI SDK's parts: the drag ends in a click on the part it lands on, so selection, roles and keys stay UI SDK's. An end-to-end test (`e2e/lens.mjs`) holds, drags and releases each control in Chromium and WebKit and checks where it settles.
+**The hold lens.** Hold the selection of a `SegmentedControl`, a horizontal `TabsList` or a `TabBar`, or a `Switch`'s knob, and it lifts into a bubble of clear glass, 24px wider and 16px taller than the thumb, that magnifies the labels under it and bends and splits them at its rim. Drag it and it follows the finger (a stiffer spring while dragged); let go and the choice under it is chosen and the lens sets down there as the thumb. A quick swipe that starts on the control still scrolls the page, or the row, when the control is wider than what scrolls it sideways; a press held 150 ms keeps the touch, and only then does a drag move the lens. This is Glisse's engine (`src/glisse`, vendored), driven from UI SDK's parts: the drag ends in a click on the part it lands on, so selection, roles and keys stay UI SDK's. An end-to-end test (`e2e/lens.mjs`) holds, drags and releases each control in Chromium and WebKit and checks where it settles.
 
 **The press.** A glass button (and a filled, tinted or destructive one) grows by 15pt under a finger and 6pt under a mouse, stretches and leans toward a drag on a rubber band, lights up under the pointer, and bounces back past its size on release: Glisse's press, given to any element with `ref={pressRef}`.
 
@@ -320,7 +320,7 @@ The constants behind every spring, and why each one is tuned the way it is, are 
 Safari can't apply an SVG filter to a backdrop ([WebKit bug 245510](https://bugs.webkit.org/show_bug.cgi?id=245510)), so the WebKit path works differently:
 
 - **Mark the scrolling content** with `backdrop`, and keep it under about 5,000 CSS px tall on a phone (Glisse's 8 megapixel texture limit), or window it.
-- **Content that changes repaints the texture.** Batch live updates.
+- **Content that changes repaints only the bands of the texture it changed in, once glass is over them**, and nothing is looked at while nothing on the page changes. Content changing every frame under glass (a counter, a progress bar) keeps it repainting: batch live updates.
 - **Popups frost without bending.** They grow from a point and are too thickly tinted for a bend to show.
 - **In a Safari tab, leave the bottom edge to Safari**, whose own glass bar sits there. Use top controls and one floating button.
 

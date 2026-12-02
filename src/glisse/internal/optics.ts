@@ -1,3 +1,4 @@
+import { awake, eachFrame, onWake, wake, watch as watchMoving } from "./frames";
 import { depthOf, flat, mask, outline, shapeOf, tuning, whenIdle, type Lens, type LensOptions, type Shape } from "./lens";
 
 // Glass over a picture, a video or a canvas draws all of itself. What's
@@ -516,10 +517,28 @@ function tick(): void {
     for (const lens of [...lenses]) lens.bar(true);
     lenses.clear();
   }
-  if (!lenses.size) ticking = 0;
-  else if (painted && typeof MessageChannel !== "undefined") later();
+  if (!lenses.size) {
+    ticking = 0;
+    stopWatching?.();
+    stopWatching = undefined;
+  } else if (!awake()) {
+    // Nothing has changed for a few frames: looked at again once something does.
+    ticking = 0;
+    onWake(() => (ticking ||= requestAnimationFrame(tick)));
+  } else if (painted && typeof MessageChannel !== "undefined") later();
   else ticking = requestAnimationFrame(tick);
 }
+
+// Keeps the frames (see frames.ts) going while media under glass changes by itself: a video playing, a canvas.
+let stopWatching: (() => void) | undefined;
+let lifted = 0;
+const playing = (): boolean => {
+  // A lens over layers reads them each frame: a held thumb, for as long as it's held.
+  if (lifted) return true;
+  for (const source of sources.values())
+    if (source.lenses.size && (source.media instanceof HTMLCanvasElement || (source.media instanceof HTMLVideoElement && !source.media.paused))) return true;
+  return false;
+};
 
 const colours = new Map<string, [number, number, number, number]>();
 let swatch: CanvasRenderingContext2D | null | undefined;
@@ -619,6 +638,7 @@ export function createOpticLens(glass: HTMLElement, media: Media | null, options
     watch(source);
   }
   const from = source ?? null;
+  let unwatch: (() => void)[] = [];
   // A lens that's lifted later, as a thumb is, has its stage and its picture made ready meanwhile, so its first
   // lift doesn't wait on either. Not for someone who's asked for less transparency, who is shown neither.
   const ready = whenIdle(() => {
@@ -874,8 +894,12 @@ export function createOpticLens(glass: HTMLElement, media: Media | null, options
         show(true);
         from?.lenses.add(drawn);
         lenses.add(drawn);
+        unwatch = [watchMoving(glass, "glass"), ...(media ? [watchMoving(media, "content")] : [])];
+        if (layers) lifted++;
         // Drawn now, not on the next frame: glass first seen, or just lifted, would be a frame without its bend.
         drawn.draw(stage()!, frames);
+        if (stopWatching) wake();
+        else stopWatching = eachFrame(() => {}, playing);
         ticking ||= requestAnimationFrame(tick);
       } else {
         show(false);
@@ -883,6 +907,12 @@ export function createOpticLens(glass: HTMLElement, media: Media | null, options
         masked = "";
         from?.lenses.delete(drawn);
         lenses.delete(drawn);
+        for (const stop of unwatch) stop();
+        unwatch = [];
+        if (layers) lifted--;
+        if (lenses.size) return;
+        stopWatching?.();
+        stopWatching = undefined;
       }
     },
     update(amount) {

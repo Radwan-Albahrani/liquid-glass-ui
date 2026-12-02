@@ -138,6 +138,37 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { name: 'Done' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Done list');
   });
+
+  it('stretches a row of tabs into equal shares, and a column ignores it', () => {
+    render(
+      <>
+        <Tabs defaultValue="day">
+          <TabsList aria-label="Range" stretch>
+            <TabsTab value="day">Day</TabsTab>
+            <TabsTab value="quarter">Quarter</TabsTab>
+          </TabsList>
+        </Tabs>
+        <Tabs defaultValue="day">
+          <TabsList aria-label="Plain">
+            <TabsTab value="day">Day</TabsTab>
+          </TabsList>
+        </Tabs>
+        <Tabs defaultValue="a" orientation="vertical">
+          <TabsList aria-label="Settings" stretch>
+            <TabsTab value="a">General</TabsTab>
+          </TabsList>
+        </Tabs>
+      </>,
+    );
+    const [row, plain, column] = screen.getAllByRole('tablist');
+    expect(row).toHaveAttribute('data-stretch');
+    expect(plain).not.toHaveAttribute('data-stretch');
+    // the labels are laid out in equal columns
+    expect(row?.querySelector('.lg-tab-labels')?.className).not.toBe(plain?.querySelector('.lg-tab-labels')?.className);
+    expect(row?.className).not.toBe(plain?.className);
+    expect(column).not.toHaveAttribute('stretch');
+    expect(column).not.toHaveAttribute('data-stretch');
+  });
 });
 
 describe('Menu', () => {

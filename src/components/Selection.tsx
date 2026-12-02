@@ -298,6 +298,12 @@ function attach(
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerId !== gesture?.id) return;
     if (!gesture.moved && Math.abs(event.clientX - gesture.x) > 6) {
+      // in a row that scrolls sideways, a touch that moves before it's held scrolls the row
+      if (scrolls && event.pointerType === 'touch' && !held(gesture.at, false)) {
+        release();
+        settle();
+        return;
+      }
       gesture.moved = true;
       bar.setPointerCapture(event.pointerId);
     }
@@ -374,12 +380,26 @@ function attach(
   const onVisibilityChange = () => {
     if (document.hidden) reset();
   };
+  // A row wider than what scrolls it sideways lets a touch pan it: Glisse's pan-y would keep it from scrolling.
+  let scrolls = false;
+  let scroller: HTMLElement | null = null;
+  for (let at: HTMLElement | null = bar; at && !scroller; at = at.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(at).overflowX)) scroller = at;
+  }
+  const overflow = () => {
+    scrolls = !!scroller && scroller.scrollWidth > scroller.clientWidth + 1;
+    if (scrolls) bar.style.touchAction = 'pan-x pan-y';
+    else bar.style.removeProperty('touch-action');
+  };
   const observer = new ResizeObserver(() => {
     measure();
+    overflow();
     if (!gesture) settle(true);
   });
 
   measure();
+  overflow();
+  if (scroller) observer.observe(scroller);
   bar.dataset.ready = '';
   bar.addEventListener('pointerdown', onPointerDown);
   // a mouse isn't captured until it has moved, so follow it past the bar
@@ -416,6 +436,7 @@ function attach(
       refraction.destroy();
       backdrop?.destroy();
       observer.disconnect();
+      bar.style.removeProperty('touch-action');
       chosenChanges.disconnect();
       for (const key of ['ready', 'hidden', 'lifted', 'refracting', 'lensing', 'away', 'light', 'under']) {
         bar.removeAttribute(`data-${key}`);

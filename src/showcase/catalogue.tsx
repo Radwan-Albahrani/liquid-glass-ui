@@ -293,6 +293,13 @@ export const ENTRIES: Entry[] = [
           <TabsPanel value="waiting">Scout needs a budget.</TabsPanel>
           <TabsPanel value="done">Nothing finished today yet.</TabsPanel>
         </Tabs>
+        <Tabs defaultValue="day">
+          <TabsList aria-label="Range" stretch data-test="stretch">
+            <TabsTab value="day">Day</TabsTab>
+            <TabsTab value="week">Week</TabsTab>
+            <TabsTab value="quarter">Quarter</TabsTab>
+          </TabsList>
+        </Tabs>
         <Tabs defaultValue="general" orientation="vertical">
           <TabsList aria-label="Settings">
             <TabsTab value="general">General</TabsTab>

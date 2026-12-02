@@ -34,6 +34,8 @@ const styles = stylex.create({
     maxWidth: '100%',
     fontFamily: font.sans,
   },
+  // across its container, the tabs sharing it equally
+  listStretch: { display: 'flex', width: '100%', justifySelf: 'stretch' },
   // in content rather than over it: a plain track
   listTrack: {
     '--lg-field-glass': 'transparent',
@@ -149,6 +151,8 @@ export function Tabs({ className, style, orientation, ...props }: TabsProps) {
 export type TabsListProps = Omit<ComponentProps<typeof ListPart>, 'children'> & {
   /** Its own glass capsule, for tabs floating over content. Without, a plain track. */
   glass?: boolean;
+  /** A row's tabs fill the width, sharing it equally, as a stretched `SegmentedControl`'s segments do. */
+  stretch?: boolean;
   children?: ReactNode;
 };
 
@@ -156,19 +160,25 @@ export function TabsList(props: TabsListProps) {
   return useContext(Shape).vertical ? <VerticalList {...props} /> : <SegmentedList {...props} />;
 }
 
-function SegmentedList({ glass: floating, className, style, children, ...props }: TabsListProps) {
+function SegmentedList({ glass: floating, stretch, className, style, children, ...props }: TabsListProps) {
   const bar = useRef<HTMLDivElement>(null);
-  const look = stylex.props(styles.list, !floating && styles.listTrack);
+  const look = stylex.props(styles.list, !floating && styles.listTrack, stretch && styles.listStretch);
   return (
-    <ListPart ref={bar} {...props} {...merge(withClass('lg-segmented', look), { className, style })}>
-      <SelectionParts bar={bar} kind="segmented" faces={facesOf(children)} flat={!floating}>
+    <ListPart
+      ref={bar}
+      {...props}
+      {...merge(withClass('lg-segmented', look), { className, style })}
+      data-stretch={stretch ? '' : undefined}
+    >
+      <SelectionParts bar={bar} kind="segmented" faces={facesOf(children)} flat={!floating} equal={stretch}>
         {children}
       </SelectionParts>
     </ListPart>
   );
 }
 
-function VerticalList({ glass: floating, className, style, children, ...props }: TabsListProps) {
+// a column already fills its width
+function VerticalList({ glass: floating, stretch: _stretch, className, style, children, ...props }: TabsListProps) {
   const list = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const fill = useRef<HTMLSpanElement>(null);

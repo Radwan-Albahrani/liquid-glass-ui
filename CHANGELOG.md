@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.4] - 2026-12-02
+
+### Added
+
+- `TabsList` takes `stretch`: a row of tabs spans its container and its tabs share it in equal columns, each at least as wide as its label, as a stretched `SegmentedControl`'s segments do. A vertical list already fills its width and ignores it.
+- `e2e/idle.mjs`: on the production build, a page left alone runs no `requestAnimationFrame` callbacks and next to no main-thread time over 3 s (Chromium as an iPhone with a 4× slowed CPU, Chromium desktop, WebKit), and goes back to sleep after a scroll wakes it.
+- `e2e/perf.mjs`: idle main-thread ms/s and rAF/s, scroll, filter and tab switch frame rates, a large title's menu and a button's menu opening and closing, and a sheet, on the production build, as a phone (Chromium with iPhone Safari's user agent and a 4× slowed CPU) or in WebKit. It measures and doesn't fail.
+- `e2e/swipe.mjs`: a row of tabs wider than its scroller swipes sideways under touch and chooses nothing; held first, a drag moves the lens and not the row.
+- Catalogue: stretched tabs.
+
+### Fixed
+
+- A `SegmentedControl` or `TabsList` row wider than what scrolls it sideways can be swiped on a touch screen. Glisse's `touch-action: pan-y` kept it from scrolling; such a row now lets the browser pan it either way, a touch that moves before the 150 ms hold lets go and scrolls the row, and once held the drag moves the lens, not the row, as before.
+
+### Changed
+
+- Glass does no work while nothing changes. In WebKit (and anything with Safari's user agent), the loops that drew the bent rims, followed content under glass and placed lenses ran every frame for as long as glass was on the page; they now run only while the page may be changing (a scroll, input, a DOM or style change, a resize, fonts or pictures loading, an animation moving glass or what's under it, a video playing under glass) and stop a few frames after. Glass more than half a screen out of the window isn't drawn at all.
+- Cheaper updates under glass in WebKit. Marked content is painted into its texture in 128px bands, a band only as glass comes over it and again only once something in it changed, so a change far from glass costs nothing until glass reaches it. A change inside the content finds again only the pieces in the elements that changed, not the whole content; content growing taller is measured again, not read again. The lenses' frost and backdrop are drawn at most at 2× (less under thick frost, which hides the detail), and all lenses drawn in a frame are copied off the WebGL stage together, one GPU wait a frame instead of one per lens. A page shrinking behind a sheet is drawn from the same texture, scaled.
+- Menus open and close smoothly on a phone. Popups (a menu, a select) are marked `data-glisse-aside`: what changes or animates in them wakes no glass and isn't painted as content under other glass, so a menu opening in marked content (a large title's) no longer has the whole page read and painted again. On a phone their items, and the morphing menu's glyph, fade without a `filter: blur()`, which was redrawn each frame (the blur stays on desktop). The morph measures the button and the card once, and again only when the card is placed anew or the page scrolls or resizes, and fades the button with a held animation instead of a style written each frame, which had UI SDK place the card again each frame. A `MenuTrigger`'s press is attached once, not again (with a fresh rehearsal) on each render. A rim changing size is drawn at 2× at most and in whole px, and kept.
+- The page's own changes that draw nothing new are let be: a modal's scroll lock on `<html>`, `aria-hidden` and `inert`, and a window only made taller (Safari's bars sliding away) no longer have marked content read again.
+- Measured with `e2e/perf.mjs` on the demo's production build, Chromium with iPhone Safari's user agent and a 4× slowed CPU, before → after: at rest 140 → 1 main-thread ms/s and 120 → 0 rAF callbacks/s; scrolling 37 → 52 fps; the filter switch 28 → 51; a tab switch 22 → 54; the large title's menu opening / closing 12 / 11 → 52 / 57, the More button's 53 / 33 → 53 / 42; the review sheet 7 → 35. In WebKit (Windows' build, software drawn, for the relative change): at rest 124 → 0 rAF/s; the title's menu 14 / 19 → 26 / 42; a tab switch 35 → 59.
+
 ## [0.2.3] - 2026-12-02
 
 ### Added

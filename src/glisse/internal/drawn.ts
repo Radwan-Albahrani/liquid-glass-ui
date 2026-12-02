@@ -1,4 +1,5 @@
 import { boxUnits, lensField, shapeOf, tuning, UNDERSTUDY, type Lens, type LensOptions, type Shape } from "./lens";
+import { ASIDE, eachFrame, wake, watch } from "./frames";
 import { finishOf } from "./optics";
 
 // WebKit (Safari, and every browser on iOS) can't filter a backdrop with a
@@ -12,9 +13,11 @@ import { finishOf } from "./optics";
 // out where the bend does. The middle of the glass stays the page itself,
 // behind the glass's own frost.
 //
-// Content that fits a texture is painted whole, once, and again only when it
-// changes; moving it under the glass, as scrolling it does, or the glass over
-// it, paints nothing. Painting a canvas and uploading it is most of what this
+// Content that fits a texture is painted into one a band at a time, as glass
+// comes over each band, and a band again only when what's in it changes;
+// moving the content under the glass, as scrolling it does, or the glass over
+// it, paints nothing but the bands it brings under glass. Nothing is looked at
+// while nothing changes (see frames.ts). Painting a canvas and uploading it is most of what this
 // costs in Safari, which reads an accelerated canvas back from the GPU to do
 // it, so that's done once however many lenses are over the content and
 // however they move. Larger content, or content that changes every frame (a
@@ -149,6 +152,14 @@ interface Stage {
   /** The canvas that's painted on. */
   paper: HTMLCanvasElement;
   pen: CanvasRenderingContext2D;
+  /**
+   * Lenses drawn this frame, side by side along the stage's foot from its left, to be copied off it together: each
+   * copy from a WebGL canvas waits on the GPU, so it's done once a frame rather than once a lens.
+   */
+  copies: { to: CanvasRenderingContext2D; x: number; width: number; height: number }[];
+  cursor: number;
+  /** The widest a frame's lenses have stood together. */
+  wanted: number;
 }
 
 let shared: Stage | null | undefined;
@@ -204,7 +215,30 @@ function build(): Stage | null {
     shared = undefined;
   });
   const largest = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 4096;
-  return { canvas, gl, bend, soften, finish, under, largest, drawn: new Map(), frame, paper, pen };
+  return { canvas, gl, bend, soften, finish, under, largest, drawn: new Map(), frame, paper, pen, copies: [], cursor: 0, wanted: 0 };
+}
+
+// Where along the stage a lens `width` by `height` is drawn: beside those drawn before it this frame, or, with no
+// room left, at the start once they're copied off (and the stage made wide enough for a whole frame's next time).
+function standOn(on: Stage, width: number, height: number): number {
+  on.wanted = Math.min(on.largest, Math.max(on.wanted, on.cursor + width));
+  if (on.cursor + width > on.canvas.width || height > on.canvas.height) {
+    flush(on);
+    if (on.canvas.width < Math.max(on.wanted, width) || on.canvas.height < height) {
+      on.canvas.width = Math.max(on.canvas.width, on.wanted, width);
+      on.canvas.height = Math.max(on.canvas.height, height);
+    }
+  }
+  const x = on.cursor;
+  on.cursor += width;
+  return x;
+}
+
+// Copies each lens drawn since the last time onto its own canvas. The stage draws from its bottom left.
+function flush(on: Stage): void {
+  for (const { to, x, width, height } of on.copies) to.drawImage(on.canvas, x, on.canvas.height - height, width, height, 0, 0, width, height);
+  on.copies = [];
+  on.cursor = 0;
 }
 
 function texture(gl: WebGL2RenderingContext): WebGLTexture {
@@ -227,8 +261,12 @@ interface Piece {
   alpha: number;
   /** Draws it in its element's box, in the viewport's px. */
   paint(pen: CanvasRenderingContext2D, box: DOMRect): void;
+  /** What it draws, but for where: two pieces that look the same draw the same. */
+  look: number;
   /** What it shows now, if that changes without the page changing: a video's time. */
   live?: () => unknown;
+  /** Whether it's changing by itself now: a video playing, a canvas. */
+  playing?: () => boolean;
   /** What it draws from, if that could be from another origin. */
   media?: CanvasImageSource;
   /** Set once it's found to be from another origin, which no canvas may read back. */
@@ -383,6 +421,20 @@ function drawing(element: SVGSVGElement, style: CSSStyleDeclaration): string {
 
 const transparent = (colour: string) => colour === "transparent" || /,\s*0\)$|\/\s*0\)$/.test(colour);
 
+// Each different look as a number, so a page's worth of them compares quickly.
+const looks = new Map<string, number>();
+function lookOf(...parts: unknown[]): number {
+  const text = parts.join("|");
+  let found = looks.get(text);
+  if (found === undefined) {
+    if (looks.size > 8192) looks.clear();
+    looks.set(text, (found = looks.size));
+  }
+  return found;
+}
+
+const loaded = (picture: HTMLImageElement | null) => !!picture?.complete && !!picture.naturalWidth;
+
 // An element's own background and, if it's an image, video or canvas, what it shows.
 function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, changed: () => void, pieces: Piece[]): void {
   const radius = parseFloat(style.borderTopLeftRadius) || 0;
@@ -397,6 +449,7 @@ function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, chan
     pieces.push({
       element,
       alpha,
+      look: lookOf("box", alpha, colour, layer, radius, size, position, loaded(picture)),
       media: picture ?? undefined,
       paint(pen, box) {
         if (filled) {
@@ -427,6 +480,7 @@ function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, chan
     pieces.push({
       element,
       alpha,
+      look: lookOf("img", alpha, element.currentSrc || element.src, loaded(element), fit, position, radius),
       media: element,
       paint(pen, box) {
         if (!this.barred && element.complete && element.naturalWidth) {
@@ -438,8 +492,10 @@ function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, chan
     pieces.push({
       element,
       alpha,
+      look: lookOf("video", alpha, fit, position, radius),
       media: element,
       live: () => `${element.currentTime}|${element.readyState}`,
+      playing: () => !element.paused,
       paint(pen, box) {
         if (!this.barred && element.readyState >= 2) {
           place(pen, element, element.videoWidth, element.videoHeight, box, fit, position, radius);
@@ -447,10 +503,12 @@ function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, chan
       },
     });
   } else if (element instanceof SVGSVGElement) {
-    const picture = image(drawing(element, style), changed);
+    const url = drawing(element, style);
+    const picture = image(url, changed);
     pieces.push({
       element,
       alpha,
+      look: lookOf("svg", alpha, url, loaded(picture)),
       paint(pen, box) {
         if (picture.complete && picture.naturalWidth) pen.drawImage(picture, box.x, box.y, box.width, box.height);
       },
@@ -460,9 +518,11 @@ function boxes(element: Element, style: CSSStyleDeclaration, alpha: number, chan
     pieces.push({
       element,
       alpha,
+      look: lookOf("canvas", alpha, position, radius),
       media: element,
       // A canvas doesn't say when it's drawn on, so it's taken to be, each frame.
       live: () => frame++,
+      playing: () => true,
       paint(pen, box) {
         if (!this.barred && element.width && element.height) {
           place(pen, element, element.width, element.height, box, "fill", position, radius);
@@ -549,20 +609,34 @@ function words(node: Text, style: CSSStyleDeclaration, pen: CanvasRenderingConte
   return found;
 }
 
-function text(node: Text, parent: Element, style: CSSStyleDeclaration, alpha: number, pen: CanvasRenderingContext2D, pieces: Piece[]): void {
+// `scale` is the content's own, which its pieces are measured without (see measure).
+function text(
+  node: Text,
+  parent: Element,
+  style: CSSStyleDeclaration,
+  alpha: number,
+  pen: CanvasRenderingContext2D,
+  pieces: Piece[],
+  scale: number,
+): void {
   if (!node.data.trim()) return;
   // The text may be zoomed or scaled, which its style's sizes leave out.
   const box = parent.getBoundingClientRect();
   const grown = parent instanceof HTMLElement && parent.offsetHeight ? box.height / parent.offsetHeight : 1;
-  const font = `${style.fontStyle} ${style.fontWeight} ${parseFloat(style.fontSize) * grown}px ${style.fontFamily}`;
-  const spacing = style.letterSpacing === "normal" ? "0px" : `${parseFloat(style.letterSpacing) * grown}px`;
+  pen.font = `${style.fontStyle} ${style.fontWeight} ${parseFloat(style.fontSize) * grown}px ${style.fontFamily}`;
+  const font = `${style.fontStyle} ${style.fontWeight} ${(parseFloat(style.fontSize) * grown) / scale}px ${style.fontFamily}`;
+  const spacing = style.letterSpacing === "normal" ? "0px" : `${(parseFloat(style.letterSpacing) * grown) / scale}px`;
   const colour = style.webkitTextFillColor || style.color;
-  pen.font = font;
   const found = words(node, style, pen, box);
   if (!found.length || transparent(colour)) return;
+  for (const word of found) {
+    word.x /= scale;
+    word.y /= scale;
+  }
   pieces.push({
     element: parent,
     alpha,
+    look: lookOf("text", alpha, font, spacing, colour, found.map((word) => `${word.text}@${word.x.toFixed(1)},${word.y.toFixed(1)}`).join(" ")),
     paint(to, box) {
       to.font = font;
       to.fillStyle = colour;
@@ -581,32 +655,44 @@ interface Scene {
   pieces: Piece[];
   /** Whether the content has changed since its pieces were found. */
   stale: boolean;
-  /** Counts up whenever what the pieces draw has changed without their moving. */
+  /** Elements in it changed since, whose pieces alone are to be found again (when it isn't stale as a whole). */
+  dirty: Set<Element>;
+  /** After it's found again in part, the boxes of the pieces it kept. */
+  carried: Map<Piece, DOMRect> | null;
+  /** Counts up each time its pieces are found again. */
   version: number;
-  /** The frame it was last measured in, its box and each piece's then, and all of it as a string. */
+  /** The frame it was last measured in, and its box then. */
   measured: number;
   from: DOMRect;
+  /** How much it's scaled, as a page receding behind a sheet is: its box's width over its own. */
+  scale: number;
+  /** Each piece's box in the content's own px, from its corner, unscaled; and each piece's look there. */
   boxes: DOMRect[];
+  looks: string[];
+  /** Counts up each time what the pieces draw, or where, has changed. */
+  revision: number;
   /** The frame its pieces were last found in. */
   surveyed: number;
-  /** The version, frame and content box the pieces' boxes were last measured at. */
+  /** The version the pieces' boxes were last measured at, and when. */
   boxesOf: number;
   boxesAt: number;
-  boxesFrom: DOMRect;
-  key: string;
-  /** All of it, painted once into a texture of its own, if it's been. */
+  /** All of it, painted band by band into a texture of its own as glass comes over it, if it's been. */
   whole: Whole | null;
   stop(): void;
 }
 
-/** Content painted whole, `density` px to its px, and what it was painted from. */
+/** Content painted into a texture, `density` px to its own px, in bands `band` of its px tall. */
 interface Whole {
   texture: WebGLTexture;
   of: Stage;
-  key: string;
   density: number;
   across: number;
   down: number;
+  band: number;
+  /** Which bands hold what the content shows now. */
+  painted: Uint8Array;
+  /** Counts up each time a band is painted. */
+  version: number;
 }
 
 const scenes = new Map<HTMLElement, Scene>();
@@ -619,37 +705,69 @@ function scene(source: HTMLElement): Scene {
     lenses: new Set(),
     pieces: [],
     stale: true,
+    dirty: new Set(),
+    carried: null,
     version: 0,
     measured: -1,
     from: new DOMRect(),
+    scale: 1,
     boxes: [],
+    looks: [],
+    revision: 0,
     surveyed: -Infinity,
     boxesOf: -1,
-    boxesAt: 0,
-    boxesFrom: new DOMRect(),
-    key: "",
+    boxesAt: -Infinity,
     whole: null,
     stop() {},
   };
   const mark = () => {
     made.stale = true;
+    wake();
   };
   const observer = new MutationObserver((records) => {
     // The lenses' own canvases aren't the content's, nor are the unseen copies controls rehearse on (see understudy).
-    const unseenCopy = (node: Node) => node instanceof Element && !!node.closest(`.lg-drawn, [${UNDERSTUDY}]`);
+    const unseenCopy = (node: Node) => node instanceof Element && !!node.closest(`.lg-drawn, [${UNDERSTUDY}], [${ASIDE}]`);
     const ours = (record: MutationRecord) =>
       unseenCopy(record.target) ||
       (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(unseenCopy) && record.addedNodes.length + record.removedNodes.length > 0);
-    if (records.some((record) => !ours(record))) mark();
+    for (const record of records) {
+      // What a modal sets on the page behind it, which draws the same.
+      if (ours(record) || record.attributeName === "aria-hidden" || record.attributeName === "inert") continue;
+      // An attribute can restyle the element's next siblings too.
+      const node = record.type === "attributes" ? record.target.parentElement : record.target;
+      const at = node instanceof Element ? node : node?.parentElement;
+      if (!at || at === source || !source.contains(at)) return mark();
+      made.dirty.add(at);
+    }
+    if (made.dirty.size) wake();
   });
   observer.observe(source, { subtree: true, childList: true, characterData: true, attributes: true });
-  const resizes = new ResizeObserver(mark);
+  // Grown taller or shorter, its pieces are measured again; only a new width can wrap its text anew.
+  let wide = -1;
+  const resizes = new ResizeObserver(() => {
+    if (source.offsetWidth !== wide) {
+      wide = source.offsetWidth;
+      return mark();
+    }
+    made.boxesOf = -1;
+    wake();
+  });
   resizes.observe(source);
-  window.addEventListener("resize", mark);
+  // A window only made taller, as Safari's bars sliding away as the page scrolls, wraps nothing anew.
+  let across = innerWidth;
+  const widened = () => {
+    if (innerWidth === across) return;
+    across = innerWidth;
+    mark();
+  };
+  window.addEventListener("resize", widened);
   source.addEventListener("load", mark, true);
   document.fonts?.addEventListener?.("loadingdone", mark);
   // The page's theme, which recolours the content without changing it.
-  const theme = new MutationObserver(mark);
+  // Not its style, which a modal locking the page's scroll sets.
+  const theme = new MutationObserver((records) => {
+    if (records.some((record) => record.attributeName !== "style")) mark();
+  });
   theme.observe(document.documentElement, { attributes: true });
   const scheme = matchMedia("(prefers-color-scheme: dark)");
   scheme.addEventListener?.("change", mark);
@@ -658,7 +776,7 @@ function scene(source: HTMLElement): Scene {
     scheme.removeEventListener?.("change", mark);
     observer.disconnect();
     resizes.disconnect();
-    window.removeEventListener("resize", mark);
+    window.removeEventListener("resize", widened);
     source.removeEventListener("load", mark, true);
     document.fonts?.removeEventListener?.("loadingdone", mark);
     const { whole } = made;
@@ -669,17 +787,27 @@ function scene(source: HTMLElement): Scene {
   return made;
 }
 
-// Finds the content's pieces, in the order of the document.
+// Finds the content's pieces, in the order of the document: all of them, or, if only some elements in it changed,
+// those in each of them, so a list changing far from the glass costs what the change does, not the whole content.
 function survey(made: Scene, pen: CanvasRenderingContext2D): void {
-  made.stale = false;
+  const measured = made.boxesOf === made.version && made.boxes.length === made.pieces.length;
   made.version++;
-  const pieces: Piece[] = (made.pieces = []);
+  made.carried = null;
+  const whole = made.stale;
+  const dirty = made.dirty;
+  made.stale = false;
+  made.dirty = new Set();
+  // A picture loading: found again, loaded.
   const changed = () => {
-    made.version++;
+    made.stale = true;
+    wake();
   };
+  const box = made.source.getBoundingClientRect();
+  const scale = (made.source.offsetWidth && box.width / made.source.offsetWidth) || 1;
+  let pieces: Piece[] = [];
   const visit = (element: Element, alpha: number) => {
     const style = getComputedStyle(element);
-    if (style.display === "none" || element.classList.contains("lg-drawn") || element.hasAttribute(UNDERSTUDY)) return;
+    if (style.display === "none" || element.classList.contains("lg-drawn") || element.hasAttribute(UNDERSTUDY) || element.hasAttribute(ASIDE)) return;
     alpha *= parseFloat(style.opacity) || 0;
     if (alpha <= 0) return;
     const shown = style.visibility !== "hidden";
@@ -688,10 +816,38 @@ function survey(made: Scene, pen: CanvasRenderingContext2D): void {
     if (element instanceof SVGSVGElement) return;
     for (const child of element.childNodes) {
       if (child instanceof Element) visit(child, alpha);
-      else if (shown && child instanceof Text) text(child, element, style, alpha, pen, pieces);
+      else if (shown && child instanceof Text) text(child, element, style, alpha, pen, pieces, scale);
     }
   };
-  visit(made.source, 1);
+  if (whole || !made.pieces.length) {
+    made.pieces = pieces;
+    visit(made.source, 1);
+    return;
+  }
+  // The outermost changed elements still in the content; one in a drawing is the drawing.
+  const roots = new Set<Element>();
+  for (let at of dirty) {
+    for (let svg = at.closest("svg"); svg; svg = svg.parentElement?.closest("svg") ?? null) at = svg;
+    if (at !== made.source && made.source.contains(at)) roots.add(at);
+  }
+  if (measured) made.carried = new Map(made.pieces.map((piece, i) => [piece, made.boxes[i]!]));
+  let kept = made.pieces.filter((piece) => made.source.contains(piece.element));
+  for (const root of roots) {
+    if ([...roots].some((other) => other !== root && other.contains(root))) continue;
+    // As seen through its ancestors: hidden, or how transparent.
+    let alpha = 1;
+    for (let up = root.parentElement; up && alpha > 0; up = up === made.source ? null : up.parentElement) {
+      const style = getComputedStyle(up);
+      if (style.display === "none" || up.classList.contains("lg-drawn") || up.hasAttribute(UNDERSTUDY) || up.hasAttribute(ASIDE)) alpha = 0;
+      else alpha *= parseFloat(style.opacity) || 0;
+    }
+    kept = kept.filter((piece) => !root.contains(piece.element));
+    pieces = [];
+    if (alpha > 0) visit(root, alpha);
+    const at = kept.findIndex((piece) => root.compareDocumentPosition(piece.element) & Node.DOCUMENT_POSITION_FOLLOWING);
+    kept.splice(at < 0 ? kept.length : at, 0, ...pieces);
+  }
+  made.pieces = kept;
 }
 
 // What an animation changes that leaves every box where it is.
@@ -704,46 +860,71 @@ function moves(animation: Animation): boolean {
   let found = moving.get(animation);
   if (found === undefined) {
     const effect = animation.effect as KeyframeEffect | null;
-    found = !!effect && !effect.pseudoElement && effect.getKeyframes().some((frame) => Object.keys(frame).some((name) => !STILL.test(name)));
+    found =
+      !!effect &&
+      !effect.pseudoElement &&
+      !effect.target?.closest(`[${ASIDE}]`) &&
+      effect.getKeyframes().some((frame) => Object.keys(frame).some((name) => !STILL.test(name)));
     moving.set(animation, found);
   }
   return found && animation.playState === "running";
 }
 
-// How many frames boxes found unmoved are trusted, for what moves them and tells no one: a hover's restyle.
-const TRUSTED = 30;
+// How long boxes found unmoved are trusted, in ms, for what moves them and tells no one: a hover's restyle.
+const TRUSTED = 500;
 // The fewest frames between two surveys of content that keeps changing.
 const RESURVEY = 6;
 
 // Each piece's box now, once a frame, however many lenses ask. Unchanged, unresized and with nothing in it
 // animating its layout, the content's pieces stay where they were in it: only the content is measured again.
+// Boxes are kept in the content's own px, so the content moving or scaling as a whole changes none of them; what
+// did change (a piece that moved, or looks different) spoils the bands of the texture it was and is in.
 function measure(made: Scene, frame: number, pen: CanvasRenderingContext2D): void {
   if (made.measured === frame) return;
   made.measured = frame;
   // Changing every frame, as under a control's spring, it's found again a few times a second, not each frame.
-  if (made.stale && frame - made.surveyed >= RESURVEY) {
+  if ((made.stale || made.dirty.size) && frame - made.surveyed >= RESURVEY) {
     made.surveyed = frame;
     survey(made, pen);
   }
   const from = (made.from = made.source.getBoundingClientRect());
-  const still =
-    made.boxesOf === made.version &&
-    frame - made.boxesAt < TRUSTED &&
-    !made.pieces.some((piece) => piece.live) &&
-    !made.source.getAnimations({ subtree: true }).some(moves);
-  // the boxes stay as measured, where the content was then (boxesFrom): painting moves them with it
-  if (still) return;
+  const scale = (made.scale = (made.source.offsetWidth && from.width / made.source.offsetWidth) || 1);
+  const now = performance.now();
+  const settled =
+    now - made.boxesAt < TRUSTED && !made.pieces.some((piece) => piece.live) && !made.source.getAnimations({ subtree: true }).some(moves);
+  if (settled && made.boxesOf === made.version) return;
+  // Found again in part, the pieces kept keep their boxes, until they're next due to be measured.
+  const carried = settled ? made.carried : null;
+  made.carried = null;
   made.boxesOf = made.version;
-  made.boxesAt = frame;
-  made.boxesFrom = from;
-  let key = `${made.version}`;
-  made.boxes = made.pieces.map((piece) => {
+  if (!carried) made.boxesAt = now;
+  const boxes = made.pieces.map((piece) => {
+    const kept = carried?.get(piece);
+    if (kept) return kept;
     const box = piece.element.getBoundingClientRect();
-    key += `|${(box.x - from.x).toFixed(2)},${(box.y - from.y).toFixed(2)},${box.width.toFixed(2)},${box.height.toFixed(2)}`;
-    if (piece.live) key += `,${piece.live()}`;
-    return box;
+    return new DOMRect((box.x - from.x) / scale, (box.y - from.y) / scale, box.width / scale, box.height / scale);
   });
-  made.key = key;
+  const looks = made.pieces.map((piece, i) => {
+    const box = boxes[i]!;
+    return `${piece.look}|${box.x.toFixed(1)},${box.y.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}${piece.live ? `|${piece.live()}` : ""}`;
+  });
+  // What was drawn before and isn't now, and what's drawn now and wasn't.
+  const before = new Map<string, DOMRect[]>();
+  made.looks.forEach((look, i) => {
+    const kept = before.get(look);
+    if (kept) kept.push(made.boxes[i]!);
+    else before.set(look, [made.boxes[i]!]);
+  });
+  const changed: DOMRect[] = [];
+  looks.forEach((look, i) => {
+    if (!before.get(look)?.pop()) changed.push(boxes[i]!);
+  });
+  for (const left of before.values()) changed.push(...left);
+  made.boxes = boxes;
+  made.looks = looks;
+  if (!changed.length) return;
+  made.revision++;
+  if (made.whole) spoil(made.whole, changed);
 }
 
 // Whether a canvas would let itself be read back after drawing this.
@@ -761,9 +942,10 @@ function readable(media: CanvasImageSource): boolean {
 }
 
 // Paints the content on the stage's paper, `across` by `down` px, `density`
-// px to the page's px, with the page's point (`left`, `top`) at its corner,
-// and makes it the texture `target`. Pieces wholly outside `near` are left
-// out. False if it can't be made a texture at all.
+// px to the content's own px, with its point (`left`, `top`) at the corner,
+// and makes it the texture `target`, or its rows from `row` down if given.
+// Pieces wholly outside `near` are left out. False if it can't be made a
+// texture at all.
 function paintInto(
   on: Stage,
   made: Scene,
@@ -773,29 +955,27 @@ function paintInto(
   density: number,
   across: number,
   down: number,
-  near: DOMRect | null,
+  near: DOMRect,
+  row?: number,
 ): boolean {
   const { gl, pen, paper } = on;
-  const from = made.from;
   if (paper.width !== across || paper.height !== down) {
     paper.width = across;
     paper.height = down;
   }
+  // Text reaches a little past its box.
+  const [l, t, r, b] = [near.left - 8, near.top - 8, near.right + 8, near.bottom + 8];
   const paint = () => {
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, across, down);
     pen.setTransform(density, 0, 0, density, -left * density, -top * density);
     pen.save();
     pen.beginPath();
-    pen.rect(from.x, from.y, from.width, from.height);
+    pen.rect(0, 0, made.from.width / made.scale, made.from.height / made.scale);
     pen.clip();
-    // where the content has moved since its pieces were measured
-    const dx = from.x - made.boxesFrom.x;
-    const dy = from.y - made.boxesFrom.y;
-    pen.translate(dx, dy);
     made.pieces.forEach((piece, i) => {
       const box = made.boxes[i]!;
-      if (near && (box.right + dx < near.left || box.left + dx > near.right || box.bottom + dy < near.top || box.top + dy > near.bottom)) return;
+      if (box.right < l || box.left > r || box.bottom < t || box.top > b) return;
       pen.globalAlpha = piece.alpha;
       piece.paint(pen, box);
     });
@@ -804,7 +984,8 @@ function paintInto(
   const upload = () => {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, target);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paper);
+    if (row === undefined) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, paper);
+    else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, row, gl.RGBA, gl.UNSIGNED_BYTE, paper);
   };
   paint();
   try {
@@ -826,28 +1007,64 @@ function paintInto(
 
 // The most pixels content is painted whole in: a texture of 32MB.
 const WHOLE = 1 << 23;
+// The finest glass is drawn, and content painted for it, in px to the page's: under frost, a third more is unseen.
+const SHARPEST = 2;
+// How tall a band of the texture is, in the content's px.
+const BAND = 128;
+// How many drawn px glass's frost is to spread over, at the least.
+const SOFT = 4;
 
-// The content painted whole, painting it again only if it's changed, or
-// null if it's to be painted under each lens instead: when it changes every
-// frame, or is too large to paint at least twice as finely as the page's px,
-// or as finely as the lenses are drawn if that's less.
-function paintWhole(on: Stage, made: Scene, density: number): Whole | null {
-  const { width, height } = made.from;
+// Marks the bands these boxes (in the content's px) are in as to be painted again.
+function spoil(whole: Whole, changed: DOMRect[]): void {
+  const last = whole.painted.length - 1;
+  for (const box of changed) {
+    const first = Math.max(0, Math.floor((box.top - 8) / whole.band));
+    const end = Math.min(last, Math.floor((box.bottom + 8) / whole.band));
+    whole.painted.fill(0, first, end + 1);
+  }
+}
+
+// The content as a texture, its bands under `near` (in its px) painted, each
+// again only once it's changed: content changing far from glass costs nothing
+// until glass comes over it. Null if it's to be painted under each lens
+// instead: when it changes every frame, or is too large to paint at least
+// twice as finely as the page's px, or as finely as the lenses are drawn if
+// that's less.
+function paintWhole(on: Stage, made: Scene, density: number, near: DOMRect): Whole | null {
+  const width = made.from.width / made.scale;
+  const height = made.from.height / made.scale;
   if (!width || !height || made.pieces.some((piece) => piece.live)) return null;
   const finest = Math.min(density, on.largest / Math.max(width, height), Math.sqrt(WHOLE / (width * height)));
-  if (finest < Math.min(density, 2)) return null;
-  const key = `${made.key}|${finest}`;
+  if (finest < Math.min(density, SHARPEST)) return null;
+  const tall = Math.ceil(BAND * finest);
+  const across = Math.ceil(width * finest);
+  const bands = Math.ceil((height * finest) / tall);
   let whole = made.whole;
-  if (whole?.of === on && whole.key === key) return whole;
-  if (whole?.of !== on) whole = made.whole = { texture: texture(on.gl), of: on, key: "", density: 0, across: 0, down: 0 };
-  whole!.key = "";
-  whole!.density = finest;
-  whole!.across = Math.ceil(width * finest);
-  whole!.down = Math.ceil(height * finest);
-  if (!paintInto(on, made, whole!.texture, made.from.x, made.from.y, finest, whole!.across, whole!.down, null)) return null;
-  // The texture holds it now; a paper that size would hold as much again.
-  on.paper.width = on.paper.height = 0;
-  whole!.key = key;
+  if (whole?.of !== on || whole.density !== finest || whole.across !== across || whole.painted.length !== bands) {
+    const { gl } = on;
+    whole = made.whole = {
+      texture: whole?.of === on ? whole.texture : texture(gl),
+      of: on,
+      density: finest,
+      across,
+      down: bands * tall,
+      band: tall / finest,
+      painted: new Uint8Array(bands),
+      version: (whole?.version ?? 0) + 1,
+    };
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, whole.texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, across, whole.down, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  }
+  const first = Math.max(0, Math.floor(near.top / whole.band));
+  const last = Math.min(bands - 1, Math.floor(near.bottom / whole.band));
+  for (let band = first; band <= last; band++) {
+    if (whole.painted[band]) continue;
+    const top = band * whole.band;
+    if (!paintInto(on, made, whole.texture, 0, top, finest, across, tall, new DOMRect(0, top, width, whole.band), band * tall)) return null;
+    whole.painted[band] = 1;
+    whole.version++;
+  }
   return whole;
 }
 
@@ -857,13 +1074,24 @@ interface Drawn {
 }
 
 const lenses = new Set<Drawn>();
-let ticking = 0;
 let frames = 0;
+let stopFrames: (() => void) | undefined;
 
 function tick(): void {
   frames++;
   for (const lens of lenses) lens.draw(frames);
-  ticking = lenses.size ? requestAnimationFrame(tick) : 0;
+  if (shared) flush(shared);
+}
+
+// Content under glass that changes by itself (a video playing, a canvas), or a change it's to be surveyed for that
+// waits out RESURVEY.
+function playing(): boolean {
+  for (const made of scenes.values()) {
+    if (!made.lenses.size) continue;
+    if ((made.stale || made.dirty.size) && frames - made.surveyed < RESURVEY) return true;
+    if (made.pieces.some((piece) => piece.playing?.())) return true;
+  }
+  return false;
 }
 
 const fields = new Map<string, ReturnType<typeof lensField>>();
@@ -901,6 +1129,7 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
   let dispersion = 0;
   let blur = 0;
   let fieldKey = "";
+  let fieldDensity = 1;
   let field: WebGLTexture | null = null;
   let fieldOf: Stage | null = null;
   let last = "";
@@ -913,8 +1142,9 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
     ({ reach, dispersion } = tuning(style, shape, options));
     const frost = parseFloat(style.getPropertyValue("--lg-blur"));
     blur = Number.isFinite(frost) ? frost : 3;
-    const density = Math.min(devicePixelRatio || 1, 2);
-    const key = [shape.width, shape.height, shape.radius, shape.exponent ?? 2, density, JSON.stringify(options)].join("|");
+    // Drawn as finely as the lens is (see draw).
+    fieldDensity = Math.min(devicePixelRatio || 1, SHARPEST, Math.max(1, SOFT / blur));
+    const key = [shape.width, shape.height, shape.radius, shape.exponent ?? 2, fieldDensity, JSON.stringify(options)].join("|");
     if (key !== fieldKey) field = null;
     fieldKey = key;
     // Read again with nothing changed, as after each render, what's drawn still stands.
@@ -930,8 +1160,7 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
     let drawn = fields.get(fieldKey);
     if (!drawn) {
       if (fields.size > 32) fields.clear();
-      const density = Math.min(devicePixelRatio || 1, 2);
-      fields.set(fieldKey, (drawn = lensField(shape!, options, density)));
+      fields.set(fieldKey, (drawn = lensField(shape!, options, fieldDensity)));
     }
     const { gl } = on;
     gl.activeTexture(gl.TEXTURE1);
@@ -941,32 +1170,54 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
     return field;
   };
 
+  // Glass well out of the window isn't looked at at all.
+  let inSight = true;
+  const sight =
+    typeof IntersectionObserver === "undefined"
+      ? null
+      : new IntersectionObserver(
+          (entries) => {
+            inSight = entries.at(-1)!.isIntersecting;
+            if (inSight) wake();
+          },
+          { rootMargin: "50%" },
+        );
+  let unwatch: (() => void)[] = [];
+
   const drawn: Drawn = {
     draw(frame) {
       const on = stage();
-      if (!on || !to || !shape) return;
+      if (!on || !to || !shape || !inSight) return;
       // React may have replaced everything in the glass.
       if (layer.parentNode !== glass) glass.prepend(layer);
       const at = glass.getBoundingClientRect();
       if (!at.width || !at.height || at.bottom < 0 || at.right < 0 || at.top > innerHeight || at.left > innerWidth) return;
       measure(made, frame, on.pen);
 
-      const density = Math.min(devicePixelRatio || 1, 3);
+      const fine = Math.min(devicePixelRatio || 1, SHARPEST);
       // The glass may be scaled; its reach is with it. A displacement of
       // `reach` pulls from half that far (see lens.ts).
       const scale = Math.min(at.width, at.height) / Math.min(shape.width, shape.height);
       const pulled = (reach * scale) / 2;
       const frost = blur * scale;
+      // What frost softens needs no more px than a few to its deviation: 12px of frost looks the same drawn at 1x.
+      const density = Math.min(fine, Math.max(1, SOFT / frost));
       const margin = Math.ceil(pulled * (1 + 0.2 * dispersion)) + 1;
       const finished = getComputedStyle(glass);
       const tint = finished.backgroundColor;
       const { gain, saturation } = finishOf(finished);
-      const from = made.from;
+      const { from, scale: shrunk } = made;
+      // The glass and a margin round it, in the content's own px.
+      const near = new DOMRect((at.x - margin - from.x) / shrunk, (at.y - margin - from.y) / shrunk, (at.width + 2 * margin) / shrunk, (at.height + 2 * margin) / shrunk);
+      // What's under the glass, as the page lays it out: all the content, painted as glass comes over it, or what's
+      // under the glass and a margin round it, each time.
+      const whole = paintWhole(on, made, fine, near);
       const key = [
-        (at.x - from.x).toFixed(2),
-        (at.y - from.y).toFixed(2),
+        near.x.toFixed(2),
+        near.y.toFixed(2),
         at.width.toFixed(2),
         at.height.toFixed(2),
+        shrunk.toFixed(4),
         density,
         pulled,
         dispersion,
@@ -975,29 +1226,26 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
         gain,
         saturation,
         fieldKey,
-        made.key,
+        whole ? `whole ${whole.version}` : made.revision,
       ].join("|");
       if (key === last) return;
       last = key;
 
-      // What's under the glass, as the page lays it out: all the content,
-      // painted once, or what's under the glass and a margin round it.
       const { gl, pen } = on;
       let under: WebGLTexture;
       let span: [number, number];
       let origin: [number, number];
       let finer = 1;
-      const whole = paintWhole(on, made, density);
       if (whole) {
         under = whole.texture;
         span = [whole.across, whole.down];
-        origin = [(at.x - from.x) * whole.density, (at.y - from.y) * whole.density];
-        finer = whole.density / density;
+        origin = [((at.x - from.x) / shrunk) * whole.density, ((at.y - from.y) / shrunk) * whole.density];
+        finer = whole.density / (density * shrunk);
       } else {
-        const across = Math.ceil((at.width + 2 * margin) * density);
-        const down = Math.ceil((at.height + 2 * margin) * density);
-        const near = new DOMRect(at.x - margin, at.y - margin, at.width + 2 * margin, at.height + 2 * margin);
-        if (!paintInto(on, made, on.under, near.x, near.y, density, across, down, near)) return;
+        const fine = density * shrunk;
+        const across = Math.ceil(near.width * fine);
+        const down = Math.ceil(near.height * fine);
+        if (!paintInto(on, made, on.under, near.x, near.y, fine, across, down, near)) return;
         under = on.under;
         span = [across, down];
         origin = [margin * density, margin * density];
@@ -1005,10 +1253,7 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
 
       const width = Math.round(at.width * density);
       const height = Math.round(at.height * density);
-      if (on.canvas.width < width || on.canvas.height < height) {
-        on.canvas.width = Math.max(on.canvas.width, width);
-        on.canvas.height = Math.max(on.canvas.height, height);
-      }
+      const x = standOn(on, width, height);
       // Bent, then frosted across and down, each into a texture the lens's size.
       const sized = `${width}|${height}`;
       let steps = on.drawn.get(sized);
@@ -1055,6 +1300,8 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
       }
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(x, 0, width, height);
+      gl.scissor(x, 0, width, height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.useProgram(on.finish.program);
@@ -1068,8 +1315,7 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
         canvas.width = width;
         canvas.height = height;
       } else to.clearRect(0, 0, width, height);
-      // The stage draws from its bottom left.
-      to.drawImage(on.canvas, 0, on.canvas.height - height, width, height, 0, 0, width, height);
+      on.copies.push({ to, x, width, height });
     },
   };
 
@@ -1083,14 +1329,26 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
         glass.setAttribute("data-drawn", "");
         made.lenses.add(drawn);
         lenses.add(drawn);
-        // Drawn now, not on the next frame: glass first seen would be a frame without its bend.
-        drawn.draw(frames);
-        ticking ||= requestAnimationFrame(tick);
+        unwatch = [watch(glass, "glass"), watch(content, "content")];
+        sight?.observe(glass);
+        // Drawn now, not on the next frame: glass first seen would be a frame without its bend. The frames may
+        // have stopped long since, so it's a new one.
+        drawn.draw(++frames);
+        if (shared) flush(shared);
+        if (stopFrames) wake();
+        else stopFrames = eachFrame(tick, playing);
       } else {
         layer.remove();
         glass.removeAttribute("data-drawn");
         made.lenses.delete(drawn);
         lenses.delete(drawn);
+        for (const stop of unwatch) stop();
+        unwatch = [];
+        sight?.unobserve(glass);
+        inSight = true;
+        if (lenses.size) return;
+        stopFrames?.();
+        stopFrames = undefined;
       }
     },
     update() {},
@@ -1099,6 +1357,7 @@ export function createDrawnLens(glass: HTMLElement, content: HTMLElement, option
     },
     destroy() {
       lens.setActive(false);
+      sight?.disconnect();
       if (field && fieldOf && fieldOf === shared) fieldOf.gl.deleteTexture(field);
       field = null;
       if (made.lenses.size) return;

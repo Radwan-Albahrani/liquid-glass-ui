@@ -116,7 +116,7 @@ export function SelectContent({
 }: ComponentProps<typeof ContentPart> & { children?: ReactNode }) {
   const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, popupMotion.surface);
   return (
-    <ContentPart sideOffset={6} {...props} {...merge(own, { className, style })}>
+    <ContentPart sideOffset={6} data-glisse-aside="" {...props} {...merge(own, { className, style })}>
       <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
         <GlassLayer weight="thick" flat />
       </span>

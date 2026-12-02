@@ -16,6 +16,7 @@ import {
 } from '@ui-sdk/react/menu';
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useMemo,
@@ -78,10 +79,14 @@ export const popupMotion = stylex.create({
       [stylex.when.ancestor(':is([data-starting-style])')]: 0,
       [stylex.when.ancestor(':is([data-ending-style])')]: 0,
     },
+    // a blur redrawn each frame is too dear on a phone: there it only fades
     filter: {
       default: 'none',
-      [stylex.when.ancestor(':is([data-starting-style])')]: 'blur(4px)',
-      [stylex.when.ancestor(':is([data-ending-style])')]: 'blur(2px)',
+      [media.desktop]: {
+        default: 'none',
+        [stylex.when.ancestor(':is([data-starting-style])')]: 'blur(4px)',
+        [stylex.when.ancestor(':is([data-ending-style])')]: 'blur(2px)',
+      },
     },
   },
 });
@@ -255,6 +260,15 @@ export function MenuTrigger({ variant = 'circle', size, bare, className, style, 
     opener?.set({ glyph: glassy ? children : null });
   });
   const pressed = () => opener?.set({ via: 'button' });
+  // one function across renders: a new one would take the press away and give it back (a fresh rehearsal) each time
+  const attach = useCallback(
+    (element: HTMLButtonElement | null) => {
+      opener?.set({ element });
+      assign(ref, element);
+      return pressRef(element);
+    },
+    [opener, ref],
+  );
   if (!glassy)
     return (
       <TriggerPart
@@ -270,11 +284,7 @@ export function MenuTrigger({ variant = 'circle', size, bare, className, style, 
   const look = buttonLook({ variant, size, bare });
   return (
     <TriggerPart
-      ref={(element: HTMLButtonElement | null) => {
-        opener?.set({ element });
-        assign(ref, element);
-        return pressRef(element);
-      }}
+      ref={attach}
       onPointerDownCapture={pressed}
       onKeyDownCapture={pressed}
       {...look}
@@ -330,6 +340,7 @@ export function MenuContent({
       align={align ?? morph?.align}
       sideOffset={sideOffset ?? morph?.offset ?? 8}
       collisionPadding={collisionPadding}
+      data-glisse-aside=""
       {...props}
       {...merge(own, { className, style })}
     >
@@ -358,6 +369,28 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
     const c = content.current.style;
     const radius = Number.parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
     let leaving = false;
+    // where the button and the card are, measured as it opens and again only once the card is placed anew, or the
+    // page scrolls or resizes
+    const blurs = matchMedia('(min-width: 900px)').matches;
+    let from: { x: number; y: number; w: number; h: number } | null = null;
+    let to = { w: 0, h: 0 };
+    const moved = () => {
+      from = null;
+    };
+    addEventListener('resize', moved);
+    addEventListener('scroll', moved, { capture: true, passive: true });
+    const placed = new MutationObserver(moved);
+    for (const at of [card, card.parentElement]) if (at) placed.observe(at, { attributes: true, attributeFilter: ['style'] });
+    // the button fades by a held animation: a style written on it each frame would have UI SDK place the card anew
+    const fade =
+      typeof trigger.animate === 'function'
+        ? trigger.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1000, fill: 'both' })
+        : null;
+    fade?.pause();
+    const hide = (opacity: number) => {
+      if (fade) fade.currentTime = (1 - Math.min(1, Math.max(0, opacity))) * 1000;
+      else trigger.style.opacity = String(opacity);
+    };
     const clear = () => {
       for (const st of [s, g, c]) st.cssText = '';
       g.opacity = '0';
@@ -365,22 +398,24 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
     const paint = (value: number) => {
       if (value >= 1 && !leaving) {
         clear();
-        trigger.style.opacity = '0';
+        hide(0);
         return;
       }
       if (leaving && value <= 0) {
         s.opacity = '0';
         c.opacity = '0';
         g.opacity = '0';
-        trigger.style.opacity = '';
+        hide(1);
         spring.stop();
         return;
       }
-      // read each frame: the card can be placed again (a scroll, a resize) while it morphs
-      const box = card.getBoundingClientRect();
-      const at = trigger.getBoundingClientRect();
-      const from = { x: at.left - box.left, y: at.top - box.top, w: at.width, h: at.height };
-      const f = morphFrame(value, from, { w: card.offsetWidth, h: card.offsetHeight }, radius, leaving);
+      if (!from) {
+        const box = card.getBoundingClientRect();
+        const at = trigger.getBoundingClientRect();
+        from = { x: at.left - box.left, y: at.top - box.top, w: at.width, h: at.height };
+        to = { w: card.offsetWidth, h: card.offsetHeight };
+      }
+      const f = morphFrame(value, from, to, radius, leaving);
       s.inset = 'auto';
       s.left = '0';
       s.top = '0';
@@ -393,12 +428,13 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
       g.height = `${from.h}px`;
       g.transform = f.glyph.transform;
       g.opacity = String(f.glyph.opacity);
-      g.filter = `blur(${f.glyph.blur}px)`;
+      // a blur redrawn each frame is too dear on a phone: there the glyph and the items only fade
+      g.filter = blurs ? `blur(${f.glyph.blur}px)` : '';
       c.transform = f.content.transform;
       c.clipPath = f.content.clip;
       c.opacity = String(f.content.opacity);
-      c.filter = f.content.blur ? `blur(${f.content.blur}px)` : '';
-      trigger.style.opacity = String(f.trigger);
+      c.filter = blurs && f.content.blur ? `blur(${f.content.blur}px)` : '';
+      hide(f.trigger);
     };
     const spring = createSpring(0, springs.morph, paint, 0.01);
     paint(0);
@@ -415,9 +451,13 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
       },
     });
     return () => {
+      removeEventListener('resize', moved);
+      removeEventListener('scroll', moved, { capture: true });
+      placed.disconnect();
       opener.set({ close: null });
       spring.stop();
-      trigger.style.opacity = '';
+      fade?.cancel();
+      trigger.style.removeProperty('opacity');
     };
   }, [opener, morphing]);
 

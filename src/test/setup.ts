@@ -13,7 +13,13 @@ HTMLElement.prototype.showPopover = nothing;
 HTMLElement.prototype.hidePopover = nothing;
 Element.prototype.getAnimations = () => [];
 Element.prototype.animate = () =>
-  ({ finished: Promise.resolve(), cancel: nothing, finish: nothing, addEventListener: nothing }) as unknown as Animation;
+  ({
+    finished: Promise.resolve(),
+    cancel: nothing,
+    finish: nothing,
+    pause: nothing,
+    addEventListener: nothing,
+  }) as unknown as Animation;
 Element.prototype.scrollIntoView = nothing;
 Element.prototype.checkVisibility = () => true;
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList;

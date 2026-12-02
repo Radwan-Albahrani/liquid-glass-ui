@@ -18,6 +18,7 @@ import {
   type Shape,
 } from "./lens";
 import { createDrawnLens, drawsLens } from "./drawn";
+import { eachFrame, watch } from "./frames";
 import { createOpticLens, drawsWhole } from "./optics";
 import { container, svg } from "./svg";
 
@@ -204,6 +205,7 @@ function rimPicture(shape: Shape, shine: number, edge: Colour | null, density: n
     image.data.set(data);
     context.putImageData(image, 0, 0);
     url = canvas.toDataURL();
+    if (rims.size > 256) rims.clear();
     rims.set(key, url);
   }
   return url;
@@ -220,7 +222,9 @@ const BETWEEN = 2;
 // same all along a straight side, so this is the rim it would have drawn
 // whole, without drawing a picture the size of the glass for a size it has
 // for one frame.
-function slicedRim(shape: Shape, shine: number, edge: Colour | null, density: number): string | undefined {
+function slicedRim(given: Shape, shine: number, edge: Colour | null, density: number): string | undefined {
+  // In whole px: a glass morphing would otherwise draw a new tile each frame, none of them met again.
+  const shape = { ...given, width: Math.round(given.width), height: Math.round(given.height), radius: Math.round(given.radius) };
   const corner = clamp(shape.radius, 0, Math.min(shape.width, shape.height) / 2);
   const past = edge ? PAST : GLOW_REACH;
   const most = 2 * (corner + past) + BETWEEN;
@@ -296,7 +300,8 @@ function paintRim(element: HTMLElement, moving = false, kept = false): void {
   const shine = Number.isFinite(tuned) ? clamp(tuned, 0, 1) : 0.13;
   // A rim lit along it has its edge drawn outside it, by styles.css.
   const edge = style.getPropertyValue("--lg-rim-lit").trim() === "along" ? null : parseColour(palette, style.getPropertyValue("--lg-edge").trim() || "transparent");
-  const density = Math.min(devicePixelRatio || 1, 3);
+  // A rim on its way from one size to another, drawn anew each frame, is drawn at 2x at most: it is gone by the next.
+  const density = Math.min(devicePixelRatio || 1, moving ? 2 : 3);
   const url = (moving ? slicedRim : rimPicture)(shape, shine, edge, density);
   if (!url) return;
   if (kept && element.hasAttribute("data-rim") && !refractsBackdrop()) return swapRim(element, url);
@@ -630,27 +635,26 @@ export function findBackdrop(element: HTMLElement): HTMLElement | null {
 // Content can scroll out from under glass that stays, a bar fixed over a
 // page and a picture going by, and either can be moved from under the other
 // by the page's layout, which tells no one. Glass over marked content, or
-// that has left some, is asked each frame if it still is.
+// that has left some, is asked each frame the page changes in if it still is.
 const standing = new Set<() => void>();
-let asking = 0;
+let stopAsking: (() => void) | undefined;
 
 function ask(): void {
   boxes = new Map();
   for (const still of [...standing]) still();
   boxes = null;
-  // One asked may have stopped and begun again.
-  cancelAnimationFrame(asking);
-  asking = standing.size ? requestAnimationFrame(ask) : 0;
 }
 
-function onMoved(still: () => void): () => void {
+function onMoved(still: () => void, glass: HTMLElement): () => void {
   standing.add(still);
-  asking ||= requestAnimationFrame(ask);
+  const unwatch = watch(glass, "glass");
+  stopAsking ??= eachFrame(ask);
   return () => {
+    unwatch();
     standing.delete(still);
     if (standing.size) return;
-    cancelAnimationFrame(asking);
-    asking = 0;
+    stopAsking?.();
+    stopAsking = undefined;
   };
 }
 
@@ -739,11 +743,10 @@ export function onBackdropChange(found: () => void): () => void {
 // over each piece of content places them all (see lens.ts), so the bend
 // stays under every glass however it or the content moves.
 const followed = new Map<HTMLElement, Set<Lens>>();
-let following = 0;
+let stopFollowing: (() => void) | undefined;
 
 function follow(): void {
   for (const lenses of followed.values()) lenses.values().next().value?.update();
-  following = followed.size ? requestAnimationFrame(follow) : 0;
 }
 
 // Makes the glass a lens over the marked content behind it, as a thumb is
@@ -759,15 +762,21 @@ function bend(element: HTMLElement, source: HTMLElement): Fitting {
     let lenses = followed.get(source);
     if (!lenses) followed.set(source, (lenses = new Set()));
     lenses.add(made);
-    following ||= requestAnimationFrame(follow);
+    const unwatch = [watch(element, "glass"), watch(source, "content")];
+    stopFollowing ??= eachFrame(follow);
     return {
       setActive: made.setActive,
       update: made.update,
       refit: made.refit,
       destroy() {
+        for (const stop of unwatch) stop();
         const lenses = followed.get(source);
         lenses?.delete(made);
         if (lenses && !lenses.size) followed.delete(source);
+        if (!followed.size) {
+          stopFollowing?.();
+          stopFollowing = undefined;
+        }
         made.destroy();
       },
     };
@@ -948,7 +957,7 @@ export function useRefraction(ref: RefObject<HTMLElement | null>, selection = fa
       if (source) grown.observe(source);
       stood = [];
       if (!(source ?? left)) stopStanding = void stopStanding?.();
-      else stopStanding ??= onMoved(still);
+      else stopStanding ??= onMoved(still, element);
     };
     // A page may swap what's behind its glass: a new picture's element in place of the last.
     const find = () => {
