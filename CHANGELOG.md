@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.5] - 2026-12-02
+
+### Added
+
+- `springs.popup` and `springs.popupOut` (and their `linear()` easings, `easing.popup`/`popupMs` and `easing.popupOut`/`popupOutMs`): a popup appearing in about 0.2 s without visible overshoot (response 0.2 s, damping 0.9) and going in 0.15 s (response 0.09 s, critically damped).
+- `e2e/perf.mjs` times popups: for a title menu, a button menu, a select (alone, and over the whole catalogue) and a popover, the lag from the press to the first moving frame, how long the motion takes to settle each way and its frame rate. It fails if the select, on the phone profile, moves under 55 fps or takes over 250 ms to settle, opening or closing. `PERF_ONLY=<name>` runs only the scenarios whose name holds it.
+
+### Changed
+
+- Popups appear and go at iOS's pace. A menu not opened from a glass button (a large title's, a context menu), a select, a popover and a tooltip grow from 0.9 of their size on `popup` (217 ms) instead of from 0.3 on `pop` (517 ms, with overshoot), and shrink to 0.9 on `popupOut` (150 ms) instead of to 0.5 on `dismiss` (304 ms). The glass fades in over 120 ms and out over 150, the content in over 160 (was 220) and out over 120. A menu morphing out of its glass button is unchanged, and so are dialogs and bar items, which keep `pop` and `dismiss`.
+- A popover and a tooltip are marked `data-glisse-aside`, as menus and selects are: what changes or animates in them wakes no glass and isn't painted as content under other glass.
+- Measured with `e2e/perf.mjs` on the production build, Chromium with iPhone Safari's user agent and a 4× slowed CPU, motion settled opening / closing, before → after: a select 533 / 350 → 233 / 200 ms (over the whole catalogue 550 / 383 → 250 / 217), a popover 533 / 350 → 233 / 183, the demo's large-title menu 567 / 350 → 250 / 183, each moving at 55–60 fps before and after. In WebKit (Windows' build, software drawn, for the relative change) a select 537 / 369 → 221 / 201 ms and a popover 531 / 329 → 219 / 172.
+
 ## [0.2.4] - 2026-12-02
 
 ### Added

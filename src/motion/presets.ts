@@ -13,10 +13,14 @@ export const springs = {
   // a menu's highlight gliding between items under the finger
   glide: fromResponse(0.2, 0.92),
   glideTrail: fromResponse(0.26, 0.94),
-  // popups and menus growing out of their trigger (about 3% overshoot)
+  // things growing in with a little bounce (about 3% overshoot): a dialog, a bar item, a context menu's area lifting
   pop: fromResponse(0.38, 0.74),
-  // popups going away: no overshoot
+  // and going away: no overshoot
   dismiss: fromResponse(0.2, 1),
+  // a popup (menu, select, popover, tooltip) appearing, iOS-quick: from 0.9 of its size, no visible overshoot
+  popup: fromResponse(0.2, 0.9),
+  // and going: about 150 ms
+  popupOut: fromResponse(0.09, 1),
   // a menu's glass leaving its button as a drop and filling out into the card (Glisse's, read off iOS)
   morph: { stiffness: 600, damping: 46, mass: 1 },
   // and running back into the button: slower, and through its start, so it is gone at once
@@ -30,4 +34,12 @@ export const springs = {
 export type SpringName = keyof typeof springs;
 
 /** The springs CSS transitions run on, as `linear()` easings; scripts/gen-easings.ts writes them into the tokens. */
-export const cssSprings = ['pop', 'dismiss', 'toast', 'press', 'glide'] as const satisfies readonly SpringName[];
+export const cssSprings = [
+  'pop',
+  'dismiss',
+  'popup',
+  'popupOut',
+  'toast',
+  'press',
+  'glide',
+] as const satisfies readonly SpringName[];

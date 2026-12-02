@@ -47,23 +47,24 @@ const lit = ':is([data-highlighted])';
 const off = ':is([data-disabled])';
 
 /**
- * The popup motion every glass popup shares (menus, selects, popovers): it grows out of the point it was opened
- * from on a spring that overshoots a little, its content fading and sharpening in as it does, and shrinks back
- * there quickly without overshoot. Transform and opacity only: the frost is never animated.
+ * The popup motion every glass popup shares (menus, selects, popovers, tooltips), at iOS's pace: it grows out of
+ * the point it was opened from, from 0.9 of its size in about 0.2 s, its content fading (and on a desktop
+ * sharpening) in as it does, and shrinks back there in about 0.15 s. Transform and opacity only: the frost is
+ * never animated.
  */
 export const popupMotion = stylex.create({
   surface: {
     transformOrigin: 'var(--transform-origin)',
     transitionProperty: 'transform',
-    transitionDuration: { default: easing.popMs, [leaving]: easing.dismissMs, [media.still]: '0s' },
-    transitionTimingFunction: { default: easing.pop, [leaving]: easing.dismiss },
-    transform: { default: 'none', [entering]: 'scale(0.3)', [leaving]: 'scale(0.5)' },
+    transitionDuration: { default: easing.popupMs, [leaving]: easing.popupOutMs, [media.still]: '0s' },
+    transitionTimingFunction: { default: easing.popup, [leaving]: easing.popupOut },
+    transform: { default: 'none', [entering]: 'scale(0.9)', [leaving]: 'scale(0.9)' },
   },
   wrap: { position: 'absolute', inset: 0, borderRadius: 'inherit', zIndex: -1 },
   // the material and the content fade on their own: an opacity on the popup itself would stop its frost
   layer: {
     transitionProperty: 'opacity',
-    transitionDuration: { default: '140ms', [stylex.when.ancestor(':is([data-ending-style])')]: '160ms', [media.still]: '0s' },
+    transitionDuration: { default: '120ms', [stylex.when.ancestor(':is([data-ending-style])')]: '150ms', [media.still]: '0s' },
     opacity: {
       default: 1,
       [stylex.when.ancestor(':is([data-starting-style])')]: 0,
@@ -72,7 +73,7 @@ export const popupMotion = stylex.create({
   },
   content: {
     transitionProperty: 'opacity, filter',
-    transitionDuration: { default: '220ms', [stylex.when.ancestor(':is([data-ending-style])')]: '120ms', [media.still]: '0s' },
+    transitionDuration: { default: '160ms', [stylex.when.ancestor(':is([data-ending-style])')]: '120ms', [media.still]: '0s' },
     transitionTimingFunction: 'ease-out',
     opacity: {
       default: 1,

@@ -4,7 +4,7 @@
 /** Frames run after the last change, for what it set off: a transition starts on the next frame, layout settles. */
 const QUIET = 4;
 
-/** Marks a popup laid over the page (a menu, a select): what changes or animates in it moves nothing under glass. */
+/** Marks a popup laid over the page (a menu, a select, a popover, a tooltip): what changes or animates in it moves nothing under glass. */
 export const ASIDE = "data-glisse-aside";
 
 const loops = new Set<(frame: number) => void>();

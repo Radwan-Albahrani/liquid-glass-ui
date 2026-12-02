@@ -77,8 +77,10 @@ It now draws vertical tabs, the sidebar and the menu and select highlight. The s
 | `cross`                | 0.32         | 0.90          | 386 / 35.3                   | 342 ms       | the pill's other axis                             |
 | `lift`                 | 0.30         | 0.70          | 439 / 29.3                   | 479 ms       | thumb into lens                                   |
 | `glide` / `glideTrail` | 0.20 / 0.26  | 0.92 / 0.94   | 987 / 57.8, 584 / 45.4       | 233 / 321 ms | menu and select highlight                         |
-| `pop`                  | 0.38         | 0.74          | 273 / 24.5                   | 517 ms       | popups grow from their anchor, about 3% overshoot |
-| `dismiss`              | 0.20         | 1.00          | 987 / 62.8                   | 304 ms       | popups leave                                      |
+| `pop`                  | 0.38         | 0.74          | 273 / 24.5                   | 517 ms       | dialogs and bar items grow in, about 3% overshoot |
+| `dismiss`              | 0.20         | 1.00          | 987 / 62.8                   | 304 ms       | dialogs and bar items leave                       |
+| `popup`                | 0.20         | 0.90          | 987 / 56.5                   | 217 ms       | popups grow from their anchor                     |
+| `popupOut`             | 0.09         | 1.00          | 4874 / 139.6                 | 150 ms       | popups leave                                      |
 | `toast`                | 0.50         | 0.80          | 158 / 20.1                   | 679 ms       | toasts arrive and restack; progress fills         |
 | `press`                | 0.24         | 0.58          | 685 / 30.4                   | 421 ms       | check mark, disclosure chevron                    |
 
@@ -95,7 +97,7 @@ Glisse's springs, ported as its numbers (stiffness / damping, mass 1) and driven
 | switch: lift                        | 2000 / 80   |                               | the thumb from 0.65 to 0.9 of its drawn size, its face fading by 85%   |
 | hold before the control keeps touch | 150 ms      |                               | a quicker vertical swipe scrolls the page                              |
 
-- **Popups** start at `scale(0.3)` from `--transform-origin`, the trigger or the press point. They leave to `scale(0.5)`. The content fades in over 220 ms with a 4px content blur, the glass layer over 140 ms. The blur is a `filter` on the menu's text layer, never on a backdrop.
+- **Popups** (a menu not morphing out of a button, a context menu, a select, a popover, a tooltip) grow from `scale(0.9)` at `--transform-origin`, the trigger or the press point, on `popup` (217 ms), and leave to `scale(0.9)` on `popupOut` (150 ms), at iOS's pace: its menus and pickers are there in about 0.2 s and gone in about 0.15 s, with little scale. The glass layer fades in over 120 ms and out over 150; the content over 160 and 120, with a 4px blur on a desktop only. The blur is a `filter` on the content, never on a backdrop. A menu opened from a glass button morphs out of it instead (`morph`, `morphBack`).
 - **Large title** (scroll-linked, rAF): `p = scrollTop / titleHeight`.
   - The large title scales to `1 - 0.12p` and fades over `smoothstep(0.3, 0.8, p)`.
   - Pulled past the top, the large title grows by up to 6%.
@@ -124,8 +126,8 @@ The test caught one real failure while it was being written: the dark destructiv
 - **Phone:** back, more, segmented control and floating button, plus one transient (menu, sheet, toast or dialog). That is 5.
 - **Desktop:** sidebar, back, title, segmented control, search and more, plus one transient. That is 7.
 - **Edge blur:** five layers at the top and five at the bottom. It isn't counted as a surface, but it is the first thing to cut (to three layers) if scrolling stutters on a device.
-- **At rest, nothing.** Glisse's WebKit loops (`frames.ts`) run only while the page may be changing and stop four frames after; `e2e/idle.mjs` holds them to no rAF callbacks at rest. Changes inside a menu's or a select's popup (`data-glisse-aside`) don't wake them: they move nothing under other glass. Don't mark a popup that holds bending glass of its own.
-- **Popups on a phone** fade without blurring (the menu morph's glyph and items too): a `filter: blur()` redrawn each frame cost more than the rest of the opening. The morph measures the button and the card once, and again only when the card is placed anew or the page scrolls or resizes. `e2e/perf.mjs` times a title menu and a button menu opening and closing.
+- **At rest, nothing.** Glisse's WebKit loops (`frames.ts`) run only while the page may be changing and stop four frames after; `e2e/idle.mjs` holds them to no rAF callbacks at rest. Changes inside a popup (a menu, a select, a popover or a tooltip, marked `data-glisse-aside`) don't wake them: they move nothing under other glass. Don't mark a popup that holds bending glass of its own.
+- **Popups on a phone** fade without blurring (the menu morph's glyph and items too): a `filter: blur()` redrawn each frame cost more than the rest of the opening. The morph measures the button and the card once, and again only when the card is placed anew or the page scrolls or resizes. `e2e/perf.mjs` times a title menu, a button menu, a select and a popover opening and closing, and fails if the select, on Chromium's phone profile, moves under 55 fps or takes over 250 ms to settle either way (from its first frame; the lag before it, the page answering the press, is printed).
 
 ## What vice-city-ui gave this kit
 
