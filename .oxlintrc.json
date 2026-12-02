@@ -14,7 +14,17 @@
     "browser": true,
     "es2024": true
   },
-  "ignorePatterns": ["dist", "dist-demo", "node_modules", "e2e", "scripts", "vite.config.ts", "vite.demo.config.ts"],
+  "ignorePatterns": [
+    "dist",
+    "dist-demo",
+    "node_modules",
+    "e2e",
+    "scripts",
+    "vite.config.ts",
+    "vite.demo.config.ts",
+    "src/glisse/internal",
+    "src/glisse/glass.tsx"
+  ],
   "rules": {
     "stylex/no-unused": "error",
     "stylex/valid-shorthands": "error",
@@ -334,7 +344,7 @@
               },
               {
                 "group": ["glisse"],
-                "message": "Only Glass.tsx touches Glisse: it is the material, nothing else."
+                "message": "Only Glass.tsx (the material), press.ts (the press), Selection.tsx and Switch.tsx (the lens) touch Glisse."
               }
             ]
           }
@@ -342,7 +352,12 @@
       }
     },
     {
-      "files": ["src/components/Glass.tsx"],
+      "files": [
+        "src/components/Glass.tsx",
+        "src/components/press.ts",
+        "src/components/Selection.tsx",
+        "src/components/Switch.tsx"
+      ],
       "rules": {
         "eslint/no-restricted-imports": "off"
       }

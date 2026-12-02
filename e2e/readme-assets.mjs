@@ -200,6 +200,7 @@ const GALLERY = [
   'buttons',
   'segmented',
   'tabs',
+  'tab-bar',
   'menu',
   'sheet',
   'dialog',
@@ -333,12 +334,27 @@ if (only.includes('motion'))
         return { x: b.x, y: b.y, width: b.width, height: b.height };
       },
       async (page, wait) => {
-        const seg = (name) => page.locator('[data-test="full"]').getByText(name, { exact: true });
+        const seg = (name) => page.locator('[data-test="full"]').getByRole('radio', { name });
+        const middle = async (name) => {
+          const b = await seg(name).boundingBox();
+          return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+        };
         await wait(500);
-        for (const name of ['Approvals', 'Alerts', 'All']) {
-          await seg(name).click({ delay: 90 / RATE });
-          await wait(1100);
+        await seg('Approvals').click({ delay: 90 / RATE });
+        await wait(1100);
+        // held, the thumb lifts into a lens; dragged, it follows, and it settles where it's let go
+        const from = await middle('Approvals');
+        const to = await middle('All');
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await wait(450);
+        for (let i = 1; i <= 24; i++) {
+          await page.mouse.move(from.x + ((to.x - from.x) * i) / 24, from.y);
+          await wait(28);
         }
+        await wait(350);
+        await page.mouse.up();
+        await wait(1100);
       },
       `liquid-selection-${theme}.webp`,
     );

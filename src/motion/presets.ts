@@ -17,9 +17,13 @@ export const springs = {
   pop: fromResponse(0.38, 0.74),
   // popups going away: no overshoot
   dismiss: fromResponse(0.2, 1),
+  // a menu's glass leaving its button as a drop and filling out into the card (Glisse's, read off iOS)
+  morph: { stiffness: 600, damping: 46, mass: 1 },
+  // and running back into the button: slower, and through its start, so it is gone at once
+  morphBack: { stiffness: 121, damping: 15.4, mass: 1 },
   // toasts arriving and restacking
   toast: fromResponse(0.5, 0.8),
-  // a pressed control swelling and springing back
+  // a check mark or a chevron springing into place (a control's press is Glisse's, in components/press.ts)
   press: fromResponse(0.24, 0.58),
 };
 

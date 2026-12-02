@@ -2,18 +2,15 @@ import * as stylex from '@stylexjs/stylex';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import {
   Avatar,
+  BackButton,
   backdrop,
   Button,
   Card,
   CheckboxRow,
-  ChipGroup,
   ConfirmDialog,
   createSheetController,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   Disclosure,
-  FloatingButton,
+  ExpandingSearch,
   Icon,
   LargeTitle,
   List,
@@ -152,7 +149,15 @@ const styles = stylex.create({
     lineHeight: 1.45,
     backgroundColor: 'light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.06))',
   },
-  searchDialog: { display: 'grid', gap: space.lg },
+  // the search's row along the foot: the button sits in the corner and stretches across it
+  searchFoot: {
+    position: 'fixed',
+    zIndex: 30,
+    insetInline: 18,
+    bottom: 'calc(env(safe-area-inset-bottom) + 18px)',
+    display: 'flex',
+    pointerEvents: 'none',
+  },
 });
 
 const wide = () => matchMedia('(min-width: 900px)').matches;
@@ -271,29 +276,6 @@ function Decision({
         </Disclosure>
       </SheetContent>
     </Sheet>
-  );
-}
-
-function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle>Search</DialogTitle>
-        <div {...stylex.props(styles.searchDialog)}>
-          <SearchField aria-label="Search everything" placeholder="Approvals, agents, people" />
-          <ChipGroup
-            aria-label="Search in"
-            value={['all']}
-            onValueChange={() => undefined}
-            options={[
-              { value: 'all', label: 'Everything' },
-              { value: 'approvals', label: 'Approvals', count: 3 },
-              { value: 'agents', label: 'Agents', count: 5 },
-            ]}
-          />
-        </div>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -508,7 +490,6 @@ export function App() {
   const [section, setSection] = useState(params.get('section') ?? 'inbox');
   const [filter, setFilter] = useState('all');
   const [review, setReview] = useState<Item | null>(params.get('open') === 'sheet' ? (ITEMS[0] ?? null) : null);
-  const [search, setSearch] = useState(false);
   const [sheet] = useState(() => createSheetController<unknown, unknown>());
   const large = useRef<HTMLHeadingElement>(null);
   const label = SECTIONS.find((s) => s.value === section)?.label ?? '';
@@ -621,26 +602,10 @@ export function App() {
       </SheetOutlet>
       <ScrollEdge side="top" scroller="window" />
       <ScrollEdge side="bottom" scroller="window" />
-      <TopBar
-        scroller="window"
-        largeTitle={large}
-        title={label}
-        leading={
-          <Button variant="circle" aria-label="Back">
-            <Icon name="back" />
-          </Button>
-        }
-        trailing={<MoreMenu />}
-      />
-      <FloatingButton
-        aria-label="Search"
-        onClick={() => {
-          setSearch(true);
-        }}
-      >
-        <Icon name="search" />
-      </FloatingButton>
-      <SearchDialog open={search} onOpenChange={setSearch} />
+      <TopBar scroller="window" largeTitle={large} title={label} leading={<BackButton />} trailing={<MoreMenu />} />
+      <div {...stylex.props(styles.searchFoot)}>
+        <ExpandingSearch size="lg" placeholder="Approvals, agents, people" />
+      </div>
       <Decision
         item={review}
         onClose={() => {

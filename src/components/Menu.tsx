@@ -14,15 +14,31 @@ import {
   MenuSeparator as SeparatorPart,
   MenuTrigger as TriggerPart,
 } from '@ui-sdk/react/menu';
-import { useRef, type ComponentProps, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { boxWithin, useLiquid } from '../motion/liquid';
+import { morphFrame } from '../motion/morph';
 import { springs } from '../motion/presets';
+import { createSpring, reducedMotion } from '../motion/spring';
 import { easing } from '../tokens/motion.stylex';
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { buttonLook, ButtonFace, type ButtonSize, type ButtonVariant } from './Button';
 import { GlassLayer, glassHost, type GlassWeight } from './Glass';
 import { Icon } from './Icon';
 import { merge } from './merge';
+import { pressRef } from './press';
+
+// how long springs.morphBack takes to run back through its start (it stops there)
+const MORPH_BACK_MS = 320;
 
 const entering = ':is([data-starting-style])';
 const leaving = ':is([data-ending-style])';
@@ -74,16 +90,36 @@ const styles = stylex.create({
   popup: {
     minWidth: { default: 250, [media.desktop]: 210 },
     maxWidth: 'min(320px, calc(100vw - 24px))',
+    margin: 0,
+    padding: 0,
+    borderRadius: { default: radius.menu, [media.desktop]: radius.md },
+    outline: 'none',
+  },
+  // the list scrolls, not the card, so the glass can leave the card's box while it morphs
+  list: {
+    position: 'relative',
+    display: 'grid',
     maxHeight: 'var(--available-height)',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
-    margin: 0,
     padding: { default: space.sm, [media.desktop]: space.xs },
-    borderRadius: { default: radius.menu, [media.desktop]: radius.md },
-    outline: 'none',
+    borderRadius: 'inherit',
     scrollbarWidth: 'none',
   },
-  list: { position: 'relative', display: 'grid' },
+  // morphing: the shadow and edge go with the glass
+  morphHost: { boxShadow: 'none' },
+  morphSurface: { boxShadow: `0 0 0 0.5px ${glass.edge}, ${glass.shadow}`, transformOrigin: '50% 50%' },
+  morphList: { transformOrigin: '0 0' },
+  glyph: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    display: 'grid',
+    placeItems: 'center',
+    color: glass.fg,
+    pointerEvents: 'none',
+    transformOrigin: '50% 50%',
+  },
   highlight: {
     position: 'absolute',
     top: 0,
@@ -153,7 +189,55 @@ const styles = stylex.create({
   },
 });
 
-export { Root as Menu, MenuGroup, MenuRadioGroup };
+export { MenuGroup, MenuRadioGroup };
+
+// The button that opened the menu, and what it shows, for the glass to leave it from.
+interface Opener {
+  element: HTMLElement | null;
+  glyph: ReactNode;
+  /** The last thing pressed to open it: the glass button, or a right-click or long press on a context area. */
+  via: 'button' | 'context';
+  /** The open card's: runs its glass back into the button as the menu starts to close. */
+  close: (() => void) | null;
+}
+interface OpenerStore {
+  read: () => Opener;
+  set: (part: Partial<Opener>) => void;
+}
+function openerStore(): OpenerStore {
+  let now: Opener = { element: null, glyph: null, via: 'button', close: null };
+  return {
+    read: () => now,
+    set: (part) => {
+      now = { ...now, ...part };
+    },
+  };
+}
+// `morph` is measured as the menu opens, where the button is then, and kept while it closes
+const OpenerContext = createContext<{ store: OpenerStore; morph: Morph | null } | null>(null);
+
+export function Menu({ onOpenChange, ...props }: ComponentProps<typeof Root>) {
+  const [store] = useState(openerStore);
+  const [morph, setMorph] = useState<Morph | null>(null);
+  const value = useMemo(() => ({ store, morph }), [store, morph]);
+  return (
+    <OpenerContext.Provider value={value}>
+      <Root
+        {...props}
+        onOpenChange={(next, details) => {
+          onOpenChange?.(next, details);
+          if (next) setMorph(placement(store));
+          else store.read().close?.();
+        }}
+      />
+    </OpenerContext.Provider>
+  );
+}
+
+function assign<T>(ref: Ref<T> | undefined, value: T | null) {
+  if (typeof ref === 'function') ref(value);
+  else if (ref) ref.current = value;
+}
 
 export type MenuTriggerProps = Omit<ComponentProps<typeof TriggerPart>, 'children'> & {
   /** How the trigger looks; `none` leaves it to its children, like a large title that opens a menu. */
@@ -163,16 +247,40 @@ export type MenuTriggerProps = Omit<ComponentProps<typeof TriggerPart>, 'childre
   children?: ReactNode;
 };
 
-export function MenuTrigger({ variant = 'circle', size, bare, className, style, children, ...props }: MenuTriggerProps) {
-  if (variant === 'none')
+export function MenuTrigger({ variant = 'circle', size, bare, className, style, children, ref, ...props }: MenuTriggerProps) {
+  const opener = useContext(OpenerContext)?.store;
+  // a glass button hands its glass to the menu; a bare title doesn't have one to give
+  const glassy = variant !== 'none';
+  useLayoutEffect(() => {
+    opener?.set({ glyph: glassy ? children : null });
+  });
+  const pressed = () => opener?.set({ via: 'button' });
+  if (!glassy)
     return (
-      <TriggerPart {...props} {...merge(stylex.props(styles.unstyledTrigger), { className, style })}>
+      <TriggerPart
+        ref={ref}
+        onPointerDownCapture={pressed}
+        onKeyDownCapture={pressed}
+        {...props}
+        {...merge(stylex.props(styles.unstyledTrigger), { className, style })}
+      >
         {children}
       </TriggerPart>
     );
   const look = buttonLook({ variant, size, bare });
   return (
-    <TriggerPart {...look} {...props} {...merge(look, { className, style })}>
+    <TriggerPart
+      ref={(element: HTMLButtonElement | null) => {
+        opener?.set({ element });
+        assign(ref, element);
+        return pressRef(element);
+      }}
+      onPointerDownCapture={pressed}
+      onKeyDownCapture={pressed}
+      {...look}
+      {...props}
+      {...merge(look, { className, style })}
+    >
       <ButtonFace variant={variant} bare={bare}>
         {children}
       </ButtonFace>
@@ -185,29 +293,152 @@ export type MenuContentProps = Omit<ComponentProps<typeof ContentPart>, 'childre
   children?: ReactNode;
 };
 
-/** The glass card. It grows from its trigger (or the press point), and a highlight glides between its items. */
+// Where a menu opened from a glass button sits: over the button, lined up with the edge of it nearer the screen's
+// edge, as on iOS. Null when there is no glass button to leave (or motion is reduced): it grows from a point instead.
+interface Morph {
+  glyph: ReactNode;
+  offset: number;
+  align: 'start' | 'end';
+}
+
+function placement(opener: OpenerStore | undefined): Morph | null {
+  const { element, glyph, via } = opener?.read() ?? { element: null, glyph: null, via: 'context' };
+  if (via !== 'button' || !element?.isConnected || reducedMotion()) return null;
+  const at = element.getBoundingClientRect();
+  return { glyph, offset: -at.height, align: at.left + at.width / 2 < innerWidth / 2 ? 'start' : 'end' };
+}
+
+/**
+ * The glass card, and a highlight that glides between its items. Opened from a glass button it morphs out of the
+ * button (see motion/morph.ts) and back into it; from a right-click, a long press or a bare title it grows out of
+ * that point.
+ */
 export function MenuContent({
   weight = 'thick',
   className,
   style,
   children,
-  sideOffset = 8,
+  align,
+  sideOffset,
   collisionPadding = 12,
   ...props
 }: MenuContentProps) {
-  const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, popupMotion.surface);
+  const morph = useContext(OpenerContext)?.morph ?? null;
+  const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, morph ? styles.morphHost : popupMotion.surface);
   return (
-    <ContentPart sideOffset={sideOffset} collisionPadding={collisionPadding} {...props} {...merge(own, { className, style })}>
-      <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
-        <GlassLayer weight={weight} flat />
-      </span>
-      <MenuList>{children}</MenuList>
+    <ContentPart
+      align={align ?? morph?.align}
+      sideOffset={sideOffset ?? morph?.offset ?? 8}
+      collisionPadding={collisionPadding}
+      {...props}
+      {...merge(own, { className, style })}
+    >
+      <Card weight={weight} morph={morph}>
+        {children}
+      </Card>
     </ContentPart>
   );
 }
 
-// Its own component so it mounts with each opening: the popup renders its children only while open.
-function MenuList({ children }: { children?: ReactNode }) {
+// The card's glass and items. Its own component so it mounts with each opening (the popup renders its children
+// only while open), and so each opening morphs from where the button is then.
+function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph | null; children?: ReactNode }) {
+  const opener = useContext(OpenerContext)?.store;
+  const surface = useRef<HTMLSpanElement>(null);
+  const glyph = useRef<HTMLSpanElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const morphing = !!morph;
+
+  useLayoutEffect(() => {
+    const card = surface.current?.parentElement;
+    const trigger = opener?.read().element;
+    if (!morphing || !trigger || !card || !surface.current || !glyph.current || !content.current) return;
+    const s = surface.current.style;
+    const g = glyph.current.style;
+    const c = content.current.style;
+    const radius = Number.parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
+    let leaving = false;
+    const clear = () => {
+      for (const st of [s, g, c]) st.cssText = '';
+      g.opacity = '0';
+    };
+    const paint = (value: number) => {
+      if (value >= 1 && !leaving) {
+        clear();
+        trigger.style.opacity = '0';
+        return;
+      }
+      if (leaving && value <= 0) {
+        s.opacity = '0';
+        c.opacity = '0';
+        g.opacity = '0';
+        trigger.style.opacity = '';
+        spring.stop();
+        return;
+      }
+      // read each frame: the card can be placed again (a scroll, a resize) while it morphs
+      const box = card.getBoundingClientRect();
+      const at = trigger.getBoundingClientRect();
+      const from = { x: at.left - box.left, y: at.top - box.top, w: at.width, h: at.height };
+      const f = morphFrame(value, from, { w: card.offsetWidth, h: card.offsetHeight }, radius, leaving);
+      s.inset = 'auto';
+      s.left = '0';
+      s.top = '0';
+      s.width = `${f.surface.w}px`;
+      s.height = `${f.surface.h}px`;
+      s.transform = `translate(${f.surface.x}px, ${f.surface.y}px) rotate(${f.surface.lean}deg)`;
+      s.borderRadius = f.surface.radius;
+      s.opacity = String(f.surface.opacity);
+      g.width = `${from.w}px`;
+      g.height = `${from.h}px`;
+      g.transform = f.glyph.transform;
+      g.opacity = String(f.glyph.opacity);
+      g.filter = `blur(${f.glyph.blur}px)`;
+      c.transform = f.content.transform;
+      c.clipPath = f.content.clip;
+      c.opacity = String(f.content.opacity);
+      c.filter = f.content.blur ? `blur(${f.content.blur}px)` : '';
+      trigger.style.opacity = String(f.trigger);
+    };
+    const spring = createSpring(0, springs.morph, paint, 0.01);
+    paint(0);
+    spring.set(1);
+    // called as the menu starts to close; UI SDK keeps the card mounted while an animation on it runs, so a still
+    // one as long as the way back holds it there
+    opener.set({
+      close: () => {
+        if (leaving) return;
+        leaving = true;
+        spring.tune(springs.morphBack);
+        spring.set(0);
+        card.animate([{ translate: '0 0' }, { translate: '0 0' }], { duration: MORPH_BACK_MS });
+      },
+    });
+    return () => {
+      opener.set({ close: null });
+      spring.stop();
+      trigger.style.opacity = '';
+    };
+  }, [opener, morphing]);
+
+  return (
+    <>
+      <span ref={surface} {...stylex.props(popupMotion.wrap, morph ? styles.morphSurface : popupMotion.layer)}>
+        <GlassLayer weight={weight} flat />
+      </span>
+      {morph && (
+        <span ref={glyph} {...stylex.props(styles.glyph)} aria-hidden>
+          {morph.glyph}
+        </span>
+      )}
+      <MenuList ref={content} morphing={morphing}>
+        {children}
+      </MenuList>
+    </>
+  );
+}
+
+function MenuList({ children, morphing, ref }: { children?: ReactNode; morphing: boolean; ref: Ref<HTMLDivElement> }) {
   const list = useRef<HTMLDivElement>(null);
   const highlight = useRef<HTMLSpanElement>(null);
   useLiquid(list, highlight, {
@@ -221,7 +452,13 @@ function MenuList({ children }: { children?: ReactNode }) {
     },
   });
   return (
-    <div ref={list} {...stylex.props(styles.list, popupMotion.content)}>
+    <div
+      ref={(element) => {
+        list.current = element;
+        assign(ref, element);
+      }}
+      {...stylex.props(styles.list, morphing ? styles.morphList : popupMotion.content)}
+    >
       <span ref={highlight} {...stylex.props(styles.highlight)} aria-hidden />
       {children}
     </div>
@@ -281,5 +518,15 @@ export function MenuSeparator({ className, style, ...props }: ComponentProps<typ
 
 /** An area that opens the menu on a right-click or a long press; it lifts a little while its menu is open. */
 export function MenuContextTrigger({ className, style, ...props }: ComponentProps<typeof ContextTriggerPart>) {
-  return <ContextTriggerPart {...props} {...merge(stylex.props(styles.context), { className, style })} />;
+  const opener = useContext(OpenerContext)?.store;
+  const pressed = () => opener?.set({ via: 'context' });
+  return (
+    <ContextTriggerPart
+      onPointerDownCapture={pressed}
+      onContextMenuCapture={pressed}
+      onKeyDownCapture={pressed}
+      {...props}
+      {...merge(stylex.props(styles.context), { className, style })}
+    />
+  );
 }

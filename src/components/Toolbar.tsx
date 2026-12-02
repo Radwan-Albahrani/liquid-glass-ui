@@ -7,9 +7,10 @@ import {
 } from '@ui-sdk/react/toolbar';
 import type { ComponentProps, ReactNode } from 'react';
 import { font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
-import { buttonLook, ButtonFace, type ButtonSize } from './Button';
+import { buttonLook, ButtonFace, usePressRef, type ButtonSize } from './Button';
 import { GlassLayer, glassHost } from './Glass';
 import { merge } from './merge';
+import { pressRef } from './press';
 
 const styles = stylex.create({
   // the bar itself is only a row: its groups are the glass capsules, as in macOS 26
@@ -21,6 +22,7 @@ const styles = stylex.create({
   },
   group: { display: 'inline-flex', alignItems: 'center', gap: 2, padding: 3, borderRadius: radius.pill },
   separator: { width: 1, alignSelf: 'stretch', marginBlock: space.sm, backgroundColor: glass.separator },
+  // a window's title as Finder sets it: semibold over a smaller, quieter line (Glisse's toolbar title)
   title: {
     display: 'grid',
     minWidth: 0,
@@ -28,11 +30,17 @@ const styles = stylex.create({
     paddingBlock: 3,
     fontFamily: font.display,
     fontSize: { default: text.body, [media.desktop]: text.subhead },
-    fontWeight: 700,
+    fontWeight: 600,
     lineHeight: 1.2,
     color: glass.fg,
   },
-  subtitle: { fontSize: text.caption, fontWeight: 500, color: glass.muted },
+  titleLine: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  subtitle: { fontSize: 11, fontWeight: 400, color: glass.muted },
+  // pressed, a button on the capsule darkens at once and fades back, as Glisse's toolbar items do
+  item: {
+    backgroundColor: { default: 'transparent', ':hover': glass.highlight, ':is([data-pressed], :active)': glass.track },
+    transitionProperty: 'background-color, transform',
+  },
   spacer: { flexGrow: 1 },
 });
 
@@ -41,15 +49,20 @@ export function Toolbar({ className, style, ...props }: ComponentProps<typeof Ro
   return <Root {...props} {...merge(stylex.props(styles.bar), { className, style })} />;
 }
 
-/** A glass capsule holding a few related buttons. */
+/** A glass capsule holding a few related buttons. A press on any of them swells the capsule, as Glisse's does. */
 export function ToolbarGroup({
   className,
   style,
   children,
+  ref,
   ...props
 }: ComponentProps<typeof GroupPart> & { children?: ReactNode }) {
   return (
-    <GroupPart {...props} {...merge(stylex.props(glassHost, styles.group), { className, style })}>
+    <GroupPart
+      {...props}
+      ref={usePressRef(pressRef, ref)}
+      {...merge(stylex.props(glassHost, styles.group), { className, style })}
+    >
       <GlassLayer />
       {children}
     </GroupPart>
@@ -64,7 +77,7 @@ export function ToolbarButton({
   children,
   ...props
 }: Omit<ComponentProps<typeof ButtonPart>, 'children'> & { size?: ButtonSize; circle?: boolean; children?: ReactNode }) {
-  const look = buttonLook({ variant: circle ? 'circle' : 'glass', size, bare: true });
+  const look = buttonLook({ variant: circle ? 'circle' : 'glass', size, bare: true, extra: styles.item });
   return (
     <ButtonPart {...look} {...props} {...merge(look, { className, style })}>
       <ButtonFace bare>{children}</ButtonFace>
@@ -78,8 +91,8 @@ export function ToolbarSeparator({ className, style, ...props }: ComponentProps<
 
 export const ToolbarTitle = ({ title, subtitle }: { title: ReactNode; subtitle?: ReactNode }) => (
   <div {...stylex.props(styles.title)}>
-    <span>{title}</span>
-    {subtitle && <span {...stylex.props(styles.subtitle)}>{subtitle}</span>}
+    <span {...stylex.props(styles.titleLine)}>{title}</span>
+    {subtitle && <span {...stylex.props(styles.titleLine, styles.subtitle)}>{subtitle}</span>}
   </div>
 );
 

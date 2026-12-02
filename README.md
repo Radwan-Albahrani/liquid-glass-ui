@@ -35,7 +35,8 @@
 
 - **Real Liquid Glass, not just blur.** The material bends and disperses what's behind it at the rim (Chromium), or bends content painted into a WebGL canvas (Safari), with frost, tint and rim light everywhere.
 - **Glass only where it floats.** Bars, circular buttons, segmented controls, menus, sheets, toasts and the floating button are glass. Cards, rows and fields stay solid in the same design language, so content stays readable.
-- **A liquid selection.** The segmented control, tabs, sidebar and menu highlight share one indicator. It stretches toward its target, settles, lifts into a lens while it moves, and can be dragged.
+- **The hold lens, as iOS 26 draws it.** Hold the segmented control's thumb, a tab bar's selection or a switch's knob and it lifts into a bubble of clear glass that magnifies and bends what's under its rim; drag it and it follows, let go and it settles there. Glass buttons grow, stretch toward a drag and light up under the finger. Ported from Glisse, WebKit paths included.
+- **A liquid selection.** Vertical tabs, the sidebar and the menu highlight share one indicator. It stretches toward its target, settles, and lifts into a lens while it moves.
 - **Springs, not curves.** One closed-form spring that keeps its velocity when interrupted. The same springs are sampled into CSS `linear()` easings, so popups and toasts animate on the compositor.
 - **Accessible because UI SDK is.** Roles, names, focus management, keyboard maps and dismissal come from UI SDK unchanged. The kit only adds the look.
 - **Readable and themeable.** Text on glass meets 4.5:1 against the worst backdrop in both themes, checked by a test. Every token is a StyleX variable you override with `createTheme`.
@@ -52,7 +53,7 @@
 Releases are git tags. Install one straight from GitHub, together with the peer dependencies:
 
 ```sh
-bun add github:Radwan-Albahrani/liquid-glass-ui#v0.1.0
+bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
 bun add @ui-sdk/react@0.1.0-beta.19 @ui-sdk/core@0.1.0-beta.19 @stylexjs/stylex@0.19.2 react react-dom
 bun add -d @stylexjs/unplugin@0.19.2
 ```
@@ -61,9 +62,9 @@ bun add -d @stylexjs/unplugin@0.19.2
 <summary>npm, pnpm and Yarn</summary>
 
 ```sh
-npm install github:Radwan-Albahrani/liquid-glass-ui#v0.1.0
-pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.1.0
-yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.1.0
+npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
+pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
+yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.0
 ```
 
 Then add the same peer dependencies and `@stylexjs/unplugin` with your package manager.
@@ -205,33 +206,42 @@ Every tile opens that component in the live catalogue. The [demo app](https://ra
       <b>Cards, lists and status</b><br><sub><code>avatar</code>, <code>progress</code>, <code>meter</code></sub>
     </td>
   </tr>
+  <tr>
+    <td align="center">
+      <a href="https://radwan-albahrani.github.io/liquid-glass-ui/#tab-bar"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/gallery/tab-bar-dark.webp"><img src=".github/assets/gallery/tab-bar-light.webp" alt="A floating glass tab bar with Home, Search and Library, and one of text tabs" width="100%"></picture></a><br>
+      <b>Tab bar</b><br><sub><code>tabs</code></sub>
+    </td>
+  </tr>
 </table>
 
 <details>
 <summary><b>Every export and the UI SDK part it themes</b></summary>
 
-| Component                                                                                                                                                                   | UI SDK part                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `Glass`, `GlassLayer`                                                                                                                                                       | none (Glisse's material behind any element)                 |
-| `Button`, `FloatingButton`                                                                                                                                                  | `button`                                                    |
-| `SegmentedControl`, `SegmentedControlItem`                                                                                                                                  | `segmented-control` (its indicator part does the measuring) |
-| `Tabs`, `TabsList`, `TabsTab`, `TabsTabIcon`, `TabsPanel`                                                                                                                   | `tabs`                                                      |
-| `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuItemIcon`, `MenuRadioItem`, `MenuCheckboxItem`, `MenuGroup`, `MenuGroupLabel`, `MenuSeparator`, `MenuContextTrigger` | `menu`                                                      |
-| `Sheet`, `SheetTrigger`, `SheetContent`, `SheetTitle`, `SheetDescription`, `SheetClose`, `SheetOutlet`                                                                      | `drawer`                                                    |
-| `Dialog`, `DialogTrigger`, `DialogContent`, `DialogTitle`, `DialogDescription`, `DialogClose`, `ConfirmDialog`                                                              | `dialog`, `alert-dialog`                                    |
-| `Toaster`, `toast`                                                                                                                                                          | `toast`                                                     |
-| `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverTitle`, `PopoverDescription`, `Tooltip`                                                                              | `popover`, `tooltip`                                        |
-| `Select`, `SelectTrigger`, `SelectContent`, `SelectItem`                                                                                                                    | `select`                                                    |
-| `Toolbar`, `ToolbarGroup`, `ToolbarButton`, `ToolbarSeparator`, `ToolbarTitle`                                                                                              | `toolbar`                                                   |
-| `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `Textarea`, `SearchField`                                                                                 | `field`, `input`, `textarea`                                |
-| `Switch`                                                                                                                                                                    | `switch`                                                    |
-| `Checkbox`, `CheckboxRow`, `RadioGroup`, `Radio`, `RadioRow`, `RadioCard`, `ChipGroup`                                                                                      | `checkbox`, `radio`, `toggle`                               |
-| `Progress`, `Meter`                                                                                                                                                         | `progress`, `meter`                                         |
-| `Avatar`                                                                                                                                                                    | `avatar`                                                    |
-| `Disclosure`                                                                                                                                                                | `collapsible`                                               |
-| `TopBar`, `LargeTitle`, `ScrollEdge`                                                                                                                                        | none (scroll-linked large title and progressive edge blur)  |
-| `Sidebar`, `SidebarNav`, `SidebarItem`                                                                                                                                      | none (links, with the shared liquid selection)              |
-| `Card`, `List`, `Row`, `Pill`, `Badge`, `Count`, `Tag`, `Skeleton`, `Icon`                                                                                                  | none (solid content)                                        |
+| Component                                                                                                                                                                   | UI SDK part                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `Glass`, `GlassLayer`, `pressRef`                                                                                                                                           | none (Glisse's material behind any element, and its press) |
+| `Button`, `FloatingButton`                                                                                                                                                  | `button`                                                   |
+| `SegmentedControl`, `SegmentedControlItem`                                                                                                                                  | `segmented-control`                                        |
+| `Tabs`, `TabsList`, `TabsTab`, `TabsTabIcon`, `TabsPanel`                                                                                                                   | `tabs`                                                     |
+| `TabBar`, `TabBarItem` (iOS 26's floating tab bar, on its own or as a `Tabs` list)                                                                                          | `tabs`                                                     |
+| `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuItemIcon`, `MenuRadioItem`, `MenuCheckboxItem`, `MenuGroup`, `MenuGroupLabel`, `MenuSeparator`, `MenuContextTrigger` | `menu`                                                     |
+| `Sheet`, `SheetTrigger`, `SheetContent`, `SheetTitle`, `SheetDescription`, `SheetClose`, `SheetOutlet`                                                                      | `drawer`                                                   |
+| `Dialog`, `DialogTrigger`, `DialogContent`, `DialogTitle`, `DialogDescription`, `DialogClose`, `ConfirmDialog`                                                              | `dialog`, `alert-dialog`                                   |
+| `Toaster`, `toast`                                                                                                                                                          | `toast`                                                    |
+| `Popover`, `PopoverTrigger`, `PopoverContent`, `PopoverTitle`, `PopoverDescription`, `Tooltip`                                                                              | `popover`, `tooltip`                                       |
+| `Select`, `SelectTrigger`, `SelectContent`, `SelectItem`                                                                                                                    | `select`                                                   |
+| `Toolbar`, `ToolbarGroup`, `ToolbarButton`, `ToolbarSeparator`, `ToolbarTitle`                                                                                              | `toolbar`                                                  |
+| `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `Textarea`, `SearchField`                                                                                 | `field`, `input`, `textarea`                               |
+| `ExpandingSearch` (a search button that stretches into the field)                                                                                                           | `input`, `button`                                          |
+| `Switch`                                                                                                                                                                    | `switch`                                                   |
+| `Checkbox`, `CheckboxRow`, `RadioGroup`, `Radio`, `RadioRow`, `RadioCard`, `ChipGroup`                                                                                      | `checkbox`, `radio`, `toggle`                              |
+| `Progress`, `Meter`                                                                                                                                                         | `progress`, `meter`                                        |
+| `Avatar`                                                                                                                                                                    | `avatar`                                                   |
+| `Disclosure`                                                                                                                                                                | `collapsible`                                              |
+| `TopBar`, `LargeTitle`, `ScrollEdge`                                                                                                                                        | none (scroll-linked large title and progressive edge blur) |
+| `BackButton` (grows into the bar, springs to a new label's width)                                                                                                           | `button`                                                   |
+| `Sidebar`, `SidebarNav`, `SidebarItem`                                                                                                                                      | none (links, with the shared liquid selection)             |
+| `Card`, `List`, `Row`, `Pill`, `Badge`, `Count`, `Tag`, `Skeleton`, `Icon`                                                                                                  | none (solid content)                                       |
 
 </details>
 
@@ -263,12 +273,16 @@ export const clearer = stylex.createTheme(glass, { tint: 'light-dark(rgb(250 250
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/liquid-selection-dark.webp">
-    <img src=".github/assets/liquid-selection-light.webp" alt="Animation: the segmented control's pill stretching from one segment to the next and settling" width="640">
+    <img src=".github/assets/liquid-selection-light.webp" alt="Animation: the segmented control's thumb springing to the next segment, then held, lifting into a clear lens that bends the labels at its rim, dragged back and settling" width="640">
   </picture>
-  <br><sub>The liquid selection at real speed: the pill stretches toward the next segment, lifts into a lens and settles.</sub>
+  <br><sub>The segmented control at a quarter speed: a tap springs the thumb across; held, it lifts into a lens, follows the drag and settles.</sub>
 </p>
 
-**The liquid selection.** UI SDK's indicator part measures the selected item, fractional widths included. The kit moves a pill to that box with two springs, one per edge: the leading edge is quick, the trailing edge slower. So the pill stretches toward its target, thins slightly like a drop of liquid, and contracts as it lands. While it moves or is pressed it lifts into a clear lens, and it sets down as a solid thumb. At rest it sits exactly on the measured box; an end-to-end test checks it within 1px in Chromium and WebKit.
+**The hold lens.** Hold the selection of a `SegmentedControl`, a horizontal `TabsList` or a `TabBar`, or a `Switch`'s knob, and it lifts into a bubble of clear glass, 24px wider and 16px taller than the thumb, that magnifies the labels under it and bends and splits them at its rim. Drag it and it follows the finger (a stiffer spring while dragged); let go and the choice under it is chosen and the lens sets down there as the thumb. A quick swipe that starts on the control still scrolls the page; a press held 150 ms keeps the touch. This is Glisse's engine (`src/glisse`, vendored), driven from UI SDK's parts: the drag ends in a click on the part it lands on, so selection, roles and keys stay UI SDK's. An end-to-end test (`e2e/lens.mjs`) holds, drags and releases each control in Chromium and WebKit and checks where it settles.
+
+**The press.** A glass button (and a filled, tinted or destructive one) grows by 15pt under a finger and 6pt under a mouse, stretches and leans toward a drag on a rubber band, lights up under the pointer, and bounces back past its size on release: Glisse's press, given to any element with `ref={pressRef}`.
+
+**The liquid selection.** Vertical tabs, the sidebar and the menu highlight move a pill to the box UI SDK's indicator part measures, with two springs, one per edge: the leading edge is quick, the trailing edge slower. So the pill stretches toward its target, thins slightly like a drop of liquid, and contracts as it lands. At rest it sits exactly on the measured box.
 
 **Springs.** `createSpring(value, config, paint)` solves the damped spring in closed form on one shared `requestAnimationFrame` loop, and `set(target)` keeps the current velocity, so an interrupted animation never jerks. Presets are named the way iOS names them (response and damping ratio) in [`src/motion/presets.ts`](src/motion/presets.ts).
 
@@ -289,7 +303,7 @@ x.set(240); // retarget any time; velocity carries over
   <br><sub>A menu grows out of its trigger on a spring, its highlight glides between items, and it shrinks back on close.</sub>
 </p>
 
-**On the compositor.** `springEasing(config)` samples a spring into a CSS `linear()` easing and a duration. Popups, toasts and presses use these, so they run off the main thread. Only `transform` and `opacity` animate.
+**On the compositor.** `springEasing(config)` samples a spring into a CSS `linear()` easing and a duration. Popups, toasts, check marks and disclosure chevrons use these, so they run off the main thread. Only `transform` and `opacity` animate.
 
 **Reduced motion.** Under `prefers-reduced-motion`, springs jump to their end, transitions take no time and the menu highlight becomes a plain fill.
 
@@ -337,7 +351,7 @@ The hard part of a component library is behaviour: focus traps, roving focus, ty
 <details>
 <summary><b>Why Glisse?</b></summary>
 
-It is a small MIT library that renders the glass material in both engines: an SVG displacement filter in Chromium, and a shared WebGL2 canvas in Safari. It takes its tint, blur and saturation from CSS variables, so StyleX tokens drive it. The kit uses only its material, in one file (`Glass.tsx`), and none of its components.
+It is a small MIT library that renders the glass material in both engines: an SVG displacement filter in Chromium, and a shared WebGL2 canvas in Safari. It takes its tint, blur and saturation from CSS variables, so StyleX tokens drive it. The kit vendors its source in `src/glisse` (its package exports only its components, not the engine underneath): the material, behind `Glass.tsx`, and the press and hold lens its controls are made of, behind `press.ts`, `Selection.tsx` and `Switch.tsx`. Its stylesheet styles those parts by class; UI SDK's parts carry the classes.
 
 </details>
 
@@ -375,7 +389,7 @@ Pull requests run `verify` and `test` in CI. Every push to `main` deploys the ca
 ## Credits
 
 - [UI SDK](https://ui-sdk.dev): the behaviour under every component.
-- [Glisse](https://github.com/0kzh/glisse) by Kelvin Zhang (MIT): the glass material. Its spring solver was the starting point for `src/motion/spring.ts`.
+- [Glisse](https://github.com/0kzh/glisse) by Kelvin Zhang (MIT): the glass material, the press and the hold lens, vendored in `src/glisse` with its licence. Its spring solver was the starting point for `src/motion/spring.ts`.
 - [vice-city-ui](https://github.com/AlshehriAli0/vice-city-ui): the model for theming UI SDK one component at a time, with a catalogue and a harness.
 
 ## License

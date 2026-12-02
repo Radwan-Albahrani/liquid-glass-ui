@@ -46,6 +46,8 @@ export const colors = stylex.defineVars({
 export const glass = stylex.defineVars({
   tint: 'light-dark(rgb(250 250 252 / 0.74), rgb(32 32 36 / 0.74))',
   thick: 'light-dark(rgb(250 250 252 / 0.86), rgb(30 30 34 / 0.86))',
+  // a pressed or hovered control's glass: lit, as Glisse's field glass is when active
+  active: 'light-dark(rgb(232 232 237 / 0.86), rgb(58 58 64 / 0.78))',
   solid: 'light-dark(#fafafc, #232327)',
   fg: 'light-dark(#0b0b0d, #f7f7f9)',
   muted: 'light-dark(#44444b, #c6c6ce)',

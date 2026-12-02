@@ -13,7 +13,8 @@ import {
 } from '@ui-sdk/react/drawer';
 import type { ComponentProps, ReactNode } from 'react';
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
-import { buttonLook, ButtonFace, type ButtonSize, type ButtonVariant } from './Button';
+import { buttonLook, ButtonFace, usePressRef, type ButtonSize, type ButtonVariant } from './Button';
+import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { merge } from './merge';
 
@@ -98,10 +99,10 @@ export type SheetTriggerProps = Omit<ComponentProps<typeof TriggerPart>, 'childr
   children?: ReactNode;
 };
 
-export function SheetTrigger({ variant = 'glass', size, className, style, children, ...props }: SheetTriggerProps) {
+export function SheetTrigger({ variant = 'glass', size, className, style, children, ref, ...props }: SheetTriggerProps) {
   const look = buttonLook({ variant, size });
   return (
-    <TriggerPart {...look} {...props} {...merge(look, { className, style })}>
+    <TriggerPart {...look} {...props} ref={usePressRef(pressRef, ref)} {...merge(look, { className, style })}>
       <ButtonFace variant={variant}>{children}</ButtonFace>
     </TriggerPart>
   );
@@ -147,10 +148,15 @@ export type SheetCloseProps = Omit<ComponentProps<typeof ClosePart>, 'children'>
   children?: ReactNode;
 };
 
-export function SheetClose({ variant = 'filled', size = 'lg', className, style, children, ...props }: SheetCloseProps) {
+export function SheetClose({ variant = 'filled', size = 'lg', className, style, children, ref, ...props }: SheetCloseProps) {
   const look = buttonLook({ variant, size, bare: variant === 'glass' });
   return (
-    <ClosePart {...look} {...props} {...merge(look, { className, style })}>
+    <ClosePart
+      {...look}
+      {...props}
+      ref={usePressRef(variant === 'glass' ? undefined : pressRef, ref)}
+      {...merge(look, { className, style })}
+    >
       <ButtonFace variant={variant} bare={variant === 'glass'}>
         {children}
       </ButtonFace>

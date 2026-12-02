@@ -1,6 +1,6 @@
 {
   "name": "liquid-glass-ui-sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Liquid Glass components for React, themed on UI SDK: behaviour from UI SDK, glass from Glisse, spring motion and StyleX tokens.",
   "license": "MIT",
   "author": "Radwan Albahrani (https://github.com/Radwan-Albahrani)",
@@ -71,9 +71,6 @@
     "@ui-sdk/react": "0.1.0-beta.19",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
-  },
-  "dependencies": {
-    "glisse": "1.0.2"
   },
   "devDependencies": {
     "@stylexjs/eslint-plugin": "0.19.2",

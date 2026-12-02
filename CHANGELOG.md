@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.0] - 2026-12-02
+
+### Added
+
+- `Menu` opened from a glass button morphs out of it as on iOS 26, ported from Glisse's menu: the button's glass draws in, falls away as a drop leaning back towards it, fills out into a capsule while the items come into focus inside, and squares up into the card; the button's icon goes with it and is lost in it. Closing runs it back into the button. The card now sits over the button, lined up with its nearer edge. Menus opened from a context area or a bare title still grow from the press point.
+- `e2e/menu-morph.mjs` and `e2e/nav-morph.mjs`: the morphs checked frame by frame in Chromium and WebKit, saved as contact sheets.
+- `ExpandingSearch`: a glass search button that stretches into a search field across its row, with a close circle growing in where the button was, and draws back into the button on close, Escape or being left empty. The width runs on Glisse's button-width spring.
+- `BackButton`: the bar's back circle, or a capsule with the previous page's title. A new label springs it to its new width as Glisse's button does, the chevron staying put.
+- `TabBar` and `TabBarItem`: iOS 26's floating glass tab bar, icons over labels, on UI SDK's tabs. Its selection is a tinted well that springs between the tabs; held, it lifts into a lens that magnifies and bends the icons and labels under its rim, follows a drag and settles where it's let go. On its own it keeps its own value; inside `Tabs` it is that root's list.
+- The hold lens, ported from Glisse: hold the selection of a `SegmentedControl` or a row of `Tabs` and it lifts into a bubble of clear glass 24px wider and 16px taller than the thumb, bending and splitting the labels at its rim, follows a drag and chooses where it's let go. Glisse's springs, lens options, light-page swap and first-lift rehearsal come with it, WebKit paths included.
+- `pressRef`: Glisse's press for any element. Buttons (every variant but bare), and the dialog, popover and sheet triggers and closes, now grow by 15pt under a finger and 6pt under a mouse, stretch toward a drag, light up under the pointer, and bounce back on release; Enter and Space press them too. Glass buttons also light on hover.
+- `SegmentedControl` takes `size` (`sm`, `md` or `lg`: 28, 32 or 40 px), and `TabsTab` an `icon`.
+- `Icon`: `home` and `library`.
+- `e2e/lens.mjs`: holds, drags and releases the segmented control, tab bar, switch and a button in Chromium and WebKit, and saves each drag as a contact sheet.
+
+### Changed
+
+- `TopBar`: the bar title comes in as Glisse's docs bar does it: once the large title's foot has gone up under the bar, fading in and rising 4px over 180 ms, and a new title rises in the same way. Leading items given to a bar already on screen grow in from half size on the pop spring, and taken away they shrink out before they go.
+- `Toolbar`: a press on a button in a `ToolbarGroup` swells the whole capsule, the pressed button darkens at once, and `ToolbarTitle` is set as Glisse sets a window title (semibold, an 11px regular subtitle, cut short with an ellipsis).
+- The demo's floating search button is now an `ExpandingSearch` along the foot of the screen, in place of the search dialog.
+- `SegmentedControl` and a horizontal `TabsList` are drawn as Glisse's segmented control, sized as iOS 26.1's: a 32px capsule, 13px labels (the chosen one medium), a thumb inset 2px. A segmented control's segments are as wide as the widest; tabs keep their own widths. Vertical tabs keep the liquid indicator.
+- `Switch` is Glisse's: 62 by 26, a capsule thumb that lifts while held into a lens over the track and can be dragged across, past the ends on a rubber band. A press no longer moves the focus to it.
+- Glisse is vendored in `src/glisse` (MIT, with its licence) instead of installed: its package exports only its components, and the press and the lens are made of its engine underneath. The `glisse` dependency is gone; the material is unchanged.
+- `pressHandlers` and `pressableWide` are removed, and `pressable` is now only the style a pressable control wants: give the control `ref={pressRef}` for the press.
+
 ## [0.1.0] - 2026-12-02
 
 First release.
@@ -17,4 +42,5 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.1.0

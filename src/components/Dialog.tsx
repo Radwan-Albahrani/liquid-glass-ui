@@ -19,7 +19,8 @@ import {
 import type { ComponentProps, ReactNode } from 'react';
 import { easing } from '../tokens/motion.stylex';
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
-import { buttonLook, ButtonFace, type ButtonSize, type ButtonVariant } from './Button';
+import { buttonLook, ButtonFace, usePressRef, type ButtonSize, type ButtonVariant } from './Button';
+import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { popupMotion } from './Menu';
 import { merge } from './merge';
@@ -75,10 +76,10 @@ export type DialogTriggerProps = Omit<ComponentProps<typeof TriggerPart>, 'child
   children?: ReactNode;
 };
 
-export function DialogTrigger({ variant = 'glass', size, className, style, children, ...props }: DialogTriggerProps) {
+export function DialogTrigger({ variant = 'glass', size, className, style, children, ref, ...props }: DialogTriggerProps) {
   const look = buttonLook({ variant, size });
   return (
-    <TriggerPart {...look} {...props} {...merge(look, { className, style })}>
+    <TriggerPart {...look} {...props} ref={usePressRef(pressRef, ref)} {...merge(look, { className, style })}>
       <ButtonFace variant={variant}>{children}</ButtonFace>
     </TriggerPart>
   );
@@ -121,10 +122,15 @@ export type DialogCloseProps = Omit<ComponentProps<typeof ClosePart>, 'children'
   children?: ReactNode;
 };
 
-export function DialogClose({ variant = 'tinted', size, className, style, children, ...props }: DialogCloseProps) {
+export function DialogClose({ variant = 'tinted', size, className, style, children, ref, ...props }: DialogCloseProps) {
   const look = buttonLook({ variant, size, bare: variant === 'glass' });
   return (
-    <ClosePart {...look} {...props} {...merge(look, { className, style })}>
+    <ClosePart
+      {...look}
+      {...props}
+      ref={usePressRef(variant === 'glass' ? undefined : pressRef, ref)}
+      {...merge(look, { className, style })}
+    >
       <ButtonFace variant={variant} bare={variant === 'glass'}>
         {children}
       </ButtonFace>
@@ -170,8 +176,14 @@ export function ConfirmDialog({
           <AlertDialogTitle {...stylex.props(styles.title, styles.alertTitle)}>{title}</AlertDialogTitle>
           {text && <AlertDialogDescription {...stylex.props(styles.text)}>{text}</AlertDialogDescription>}
           <div {...stylex.props(styles.actions, styles.alertActions)}>
-            <AlertDialogClose {...buttonLook({ variant: 'tinted', size: 'lg' })}>{cancelLabel}</AlertDialogClose>
-            <AlertDialogClose {...buttonLook({ variant: destructive ? 'danger' : 'filled', size: 'lg' })} value="confirm">
+            <AlertDialogClose {...buttonLook({ variant: 'tinted', size: 'lg' })} ref={pressRef}>
+              {cancelLabel}
+            </AlertDialogClose>
+            <AlertDialogClose
+              {...buttonLook({ variant: destructive ? 'danger' : 'filled', size: 'lg' })}
+              ref={pressRef}
+              value="confirm"
+            >
               {confirmLabel}
             </AlertDialogClose>
           </div>

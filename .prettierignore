@@ -1,0 +1,5 @@
+# Glisse, vendored unchanged: kept as its author formats it, so it can be compared and updated
+src/glisse/internal/
+src/glisse/glass.tsx
+src/glisse/styles.css
+src/glisse/LICENSE

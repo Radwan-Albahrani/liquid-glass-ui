@@ -10,7 +10,8 @@ import {
 import { Tooltip as TooltipRoot, TooltipContent as TipPart, TooltipTrigger } from '@ui-sdk/react/tooltip';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { font, glass, radius, space, text } from '../tokens/tokens.stylex';
-import { buttonLook, ButtonFace, type ButtonSize, type ButtonVariant } from './Button';
+import { buttonLook, ButtonFace, usePressRef, type ButtonSize, type ButtonVariant } from './Button';
+import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { popupMotion } from './Menu';
 import { merge } from './merge';
@@ -49,10 +50,10 @@ export type PopoverTriggerProps = Omit<ComponentProps<typeof TriggerPart>, 'chil
   children?: ReactNode;
 };
 
-export function PopoverTrigger({ variant = 'glass', size, className, style, children, ...props }: PopoverTriggerProps) {
+export function PopoverTrigger({ variant = 'glass', size, className, style, children, ref, ...props }: PopoverTriggerProps) {
   const look = buttonLook({ variant, size });
   return (
-    <TriggerPart {...look} {...props} {...merge(look, { className, style })}>
+    <TriggerPart {...look} {...props} ref={usePressRef(pressRef, ref)} {...merge(look, { className, style })}>
       <ButtonFace variant={variant}>{children}</ButtonFace>
     </TriggerPart>
   );

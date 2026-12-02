@@ -1,9 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { Glass as Material } from 'glisse';
+import { Glass as Material } from '../glisse';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
-import { useSyncExternalStore, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { colors, glass, media } from '../tokens/tokens.stylex';
-import { easing } from '../tokens/motion.stylex';
 import { merge } from './merge';
 
 // Glisse draws the material only: frost, rim light and, where the engine allows, the bend of what is behind.
@@ -27,6 +26,8 @@ const styles = stylex.create({
     borderRadius: 'inherit',
     pointerEvents: 'none',
     '--lg-glass': { default: glass.tint, [media.contrast]: glass.solid },
+    // what a pressed control's glass lights up to (see press.ts)
+    '--lg-glass-active': { default: glass.active, [media.contrast]: glass.solid },
     '--lg-blur': glass.blur,
     '--lg-saturate': glass.saturate,
     // a lit lip along the top, as iOS 27 draws it
@@ -48,25 +49,27 @@ const styles = stylex.create({
     backdropFilter: 'none',
     boxShadow: `inset 0 0 0 1px ${glass.solidEdge}`,
   },
-  // a press swells the control and springs it back
+  // a pointer over a pressable control lights its glass, as a press does
+  hover: {
+    '--lg-glass': {
+      default: glass.tint,
+      [media.contrast]: glass.solid,
+      [media.hover]: { default: glass.tint, [stylex.when.ancestor(':hover')]: glass.active },
+    },
+  },
+  // what the press (press.ts) needs of its control: a long press keeps pressing rather than selecting the label
   press: {
-    transitionProperty: 'transform',
-    transitionDuration: easing.pressMs,
-    transitionTimingFunction: easing.press,
-    transform: { default: 'none', ':is([data-press])': 'scale(1.08)' },
     WebkitTapHighlightColor: 'transparent',
     touchAction: 'manipulation',
     userSelect: 'none',
   },
-  pressSmall: { transform: { default: 'none', ':is([data-press])': 'scale(1.04)' } },
-  still: { transitionDuration: { default: null, [media.still]: '0s' } },
   backdropBase: { backgroundColor: colors.bg },
 });
 
 /** The glass host style: give it to the part that floats, then put a <GlassLayer /> first inside it. */
 export const glassHost = styles.host;
-export const pressable = [styles.press, styles.still];
-export const pressableWide = [styles.press, styles.pressSmall, styles.still];
+/** The style a control given `pressRef` wants; mark it with `stylex.defaultMarker()` for the glass to light on hover. */
+export const pressable = styles.press;
 export const backdropSurface = styles.backdropBase;
 
 export type GlassWeight = 'regular' | 'thick';
@@ -75,13 +78,13 @@ export type GlassWeight = 'regular' | 'thick';
  * The material behind a part's content. `thick` is for anything with muted or accent text. `flat` frosts without
  * bending: for popups, which grow from a point and are too thickly tinted for the bend to show.
  */
-export function GlassLayer({ weight = 'regular', flat }: { weight?: GlassWeight; flat?: boolean }) {
+export function GlassLayer({ weight = 'regular', flat, hover }: { weight?: GlassWeight; flat?: boolean; hover?: boolean }) {
   const solid = useSolid();
   return (
     <Material
       aria-hidden
       data-glisse-refraction={flat ? 'off' : undefined}
-      {...stylex.props(styles.layer, weight === 'thick' && styles.thick, solid && styles.solid)}
+      {...stylex.props(styles.layer, hover && styles.hover, weight === 'thick' && styles.thick, solid && styles.solid)}
     />
   );
 }
@@ -132,18 +135,4 @@ export function useSolid() {
   );
 }
 
-/** Sets data-press while a pointer holds the element: the press swell (UI SDK buttons have no pressed state). */
-export const pressHandlers = {
-  onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-    e.currentTarget.setAttribute('data-press', '');
-  },
-  onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
-    e.currentTarget.removeAttribute('data-press');
-  },
-  onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
-    e.currentTarget.removeAttribute('data-press');
-  },
-  onPointerLeave: (e: ReactPointerEvent<HTMLElement>) => {
-    e.currentTarget.removeAttribute('data-press');
-  },
-};
+export { pressRef } from './press';

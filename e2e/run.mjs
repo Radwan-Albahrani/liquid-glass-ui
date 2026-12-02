@@ -1,4 +1,4 @@
-// Browser checks a DOM test can't make: the selection pill lands exactly on the checked segment (within 1px) at
+// Browser checks a DOM test can't make: the selection thumb lands exactly on the checked segment (within 1px) at
 // full width and at its own width, after every change and after a resize, in Chromium and WebKit. Also saves
 // mid-animation frames of the pill. Needs the dev server: bun run dev, then node e2e/run.mjs [base-url] [out-dir]
 import { chromium, webkit } from 'playwright';
@@ -9,11 +9,16 @@ let failures = 0;
 const measure = (page, which) =>
   page.evaluate((which) => {
     const root = document.querySelector(`[data-test="${which}"]`);
-    const rect = (el) => {
+    // the thumb sits inside the checked segment by --lg-thumb-inset on every side, as iOS's does
+    const inset = parseFloat(getComputedStyle(root).getPropertyValue('--lg-thumb-inset')) || 0;
+    const rect = (el, by = 0) => {
       const r = el.getBoundingClientRect();
-      return { x: r.x, y: r.y, w: r.width, h: r.height };
+      return { x: r.x + by, y: r.y + by, w: r.width - 2 * by, h: r.height - 2 * by };
     };
-    return { pill: rect(root.querySelector('[data-liquid-pill]')), on: rect(root.querySelector('[data-checked]')) };
+    return {
+      pill: rect(root.querySelector('[data-liquid-pill]')),
+      on: rect(root.querySelector('[role="radio"][data-checked]'), inset),
+    };
   }, which);
 
 const off = ({ pill, on }) =>

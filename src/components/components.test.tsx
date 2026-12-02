@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { CheckboxRow, ChipGroup, RadioGroup, RadioRow } from './Choice';
 import { ConfirmDialog } from './Dialog';
-import { SearchField } from './Field';
+import { ExpandingSearch, SearchField } from './Field';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from './Menu';
 import { SegmentedControl, SegmentedControlItem } from './SegmentedControl';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from './Sheet';
 import { Sidebar, SidebarItem, SidebarNav } from './Sidebar';
 import { Switch } from './Switch';
-import { Tabs, TabsList, TabsPanel, TabsTab } from './Tabs';
+import { TabBar, TabBarItem, Tabs, TabsList, TabsPanel, TabsTab } from './Tabs';
 import { setSolid, useSolid } from './Glass';
 
 // Behaviour is UI SDK's: these check the kit keeps it intact (roles, names, keys) after theming the parts.
@@ -35,7 +35,7 @@ describe('SegmentedControl', () => {
     expect(within(group).getByRole('radio', { name: 'Approvals' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('keeps its indicator presentational, out of the accessibility tree', () => {
+  it('keeps its selection, its lens and the lens’s copies of the labels out of the accessibility tree', () => {
     render(
       <SegmentedControl aria-label="View" defaultValue="a">
         <SegmentedControlItem value="a">A</SegmentedControlItem>
@@ -43,7 +43,50 @@ describe('SegmentedControl', () => {
       </SegmentedControl>,
     );
     expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(document.querySelector('[data-liquid-pill]')?.closest('[role="presentation"]')).not.toBeNull();
+    const parts = document.querySelectorAll('.lg-segmented-thumb, .lg-tab-lens, .lg-tab-lensed, .lg-tab-tint, .lg-tab-bar-glass');
+    expect(parts).toHaveLength(5);
+    for (const part of parts) expect(part).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('radio', { name: 'A' })).toHaveLength(1);
+  });
+});
+
+describe('TabBar', () => {
+  it('is a named tab list on its own, chosen by a press or the arrow keys', async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn<(value: string | null, details: unknown) => void>();
+    render(
+      <TabBar aria-label="Sections" defaultValue="home" onValueChange={changed}>
+        <TabBarItem value="home" icon={<svg />}>
+          Home
+        </TabBarItem>
+        <TabBarItem value="search" icon={<svg />}>
+          Search
+        </TabBarItem>
+      </TabBar>,
+    );
+    const bar = screen.getByRole('tablist', { name: 'Sections' });
+    expect(within(bar).getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+    await user.click(within(bar).getByRole('tab', { name: 'Search' }));
+    expect(changed).toHaveBeenLastCalledWith('search', expect.anything());
+    await user.keyboard('{ArrowLeft}');
+    expect(within(bar).getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('is the list of the Tabs it sits in, its panels elsewhere', async () => {
+    const user = userEvent.setup();
+    render(
+      <Tabs defaultValue="home">
+        <TabsPanel value="home">Home page</TabsPanel>
+        <TabsPanel value="search">Search page</TabsPanel>
+        <TabBar aria-label="Sections">
+          <TabBarItem value="home">Home</TabBarItem>
+          <TabBarItem value="search">Search</TabBarItem>
+        </TabBar>
+      </Tabs>,
+    );
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Home page');
+    await user.click(screen.getByRole('tab', { name: 'Search' }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Search page');
   });
 });
 
@@ -180,6 +223,12 @@ describe('controls', () => {
     render(<Harness />);
     await user.click(screen.getByRole('switch', { name: 'Dark' }));
     expect(screen.getByRole('switch', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true');
+    // a press leaves the focus where it was, as iOS's switch does; the keyboard reaches it with Tab
+    act(() => {
+      screen.getByRole('switch', { name: 'Dark' }).focus();
+    });
+    await user.keyboard(' ');
+    expect(screen.getByRole('switch', { name: 'Dark' })).toHaveAttribute('aria-checked', 'false');
     await user.click(screen.getByText('Approvals'));
     expect(screen.getByRole('checkbox', { name: 'Approvals' })).toHaveAttribute('aria-checked', 'true');
     await user.click(screen.getByText('A day'));
@@ -194,6 +243,23 @@ describe('controls', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search' }), 'invoice');
     await user.click(await screen.findByRole('button', { name: 'Clear' }));
     expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+  });
+
+  it('ExpandingSearch opens from its button into a focused search box, and Escape puts the button back', async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn<(expanded: boolean) => void>();
+    render(<ExpandingSearch onExpandedChange={changed} />);
+    const button = screen.getByRole('button', { name: 'Search' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    await user.click(button);
+    const box = screen.getByRole('searchbox', { name: 'Search' });
+    expect(box).toHaveFocus();
+    await user.type(box, 'invoice');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus();
+    expect(screen.getByRole('searchbox', { hidden: true })).toHaveValue('');
+    expect(changed.mock.calls).toEqual([[true], [false]]);
   });
 
   it('Button names an icon-only circle', () => {

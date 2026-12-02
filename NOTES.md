@@ -4,9 +4,9 @@ How the kit is built and why, what was measured, and what still needs a real dev
 
 ## Layering
 
-1. **UI SDK** owns behaviour, unchanged. Each component file imports UI SDK's parts and gives them a look through `data-*` state attributes and the CSS variables UI SDK sets, like `--segmented-control-indicator-*`, `--active-tab-*`, `--transform-origin`, `--drawer-progress` and `--toast-*`. Nothing re-implements a role, a key map or focus handling. The only behaviour the kit adds is dragging the segmented thumb. On release it checks the nearest item through UI SDK's own controller.
-2. **Glisse** owns the material, and only that. `GlassLayer` is Glisse's `Glass`, placed as the first child of a UI SDK part (absolute, `inset: 0`, `z-index: -1`, `border-radius: inherit`). Its tint, blur and saturation come from our tokens through Glisse's `--lg-glass`, `--lg-blur` and `--lg-saturate`. No Glisse component is used.
-3. **Motion** is ours: `src/motion/spring.ts` (closed form), `indicator.ts` (the liquid selection) and `liquid.ts` (wires an indicator to UI SDK's measurements).
+1. **UI SDK** owns behaviour, unchanged. Each component file imports UI SDK's parts and gives them a look through `data-*` state attributes and the CSS variables UI SDK sets, like `--active-tab-*`, `--transform-origin`, `--drawer-progress` and `--toast-*`. Nothing re-implements a role, a key map or focus handling. The behaviour the kit adds is the press and the hold lens's drag; a drag ends in a click on the UI SDK part it lands on, so UI SDK still does the choosing.
+2. **Glisse** owns the material, the press and the hold lens. Its source is vendored in `src/glisse` (its package exports only its components, not the engine), unchanged but for one unused local, with its licence; `src/glisse/index.ts` inserts its stylesheet. `GlassLayer` is its `Glass`, placed as the first child of a UI SDK part (absolute, `inset: 0`, `z-index: -1`, `border-radius: inherit`), its tint, blur and saturation from our tokens through `--lg-glass`, `--lg-blur` and `--lg-saturate`. `press.ts`, `Selection.tsx` and `Switch.tsx` port its `usePress`, `segments.tsx` and `switch.tsx` onto UI SDK's parts: the parts carry Glisse's classes (`lg-segmented`, `lg-tab-bar`, `lg-tab`, `lg-switch`), so its stylesheet draws them, and our StyleX sets its variables from our tokens. Only these four files import Glisse (an oxlint rule).
+3. **Motion** is ours elsewhere: `src/motion/spring.ts` (closed form), `indicator.ts` (the liquid selection) and `liquid.ts` (wires an indicator to UI SDK's measurements).
 
 Why the material is a child layer rather than the part itself:
 
@@ -17,10 +17,12 @@ Why the material is a child layer rather than the part itself:
 
 | File                                                            | Wraps                                                                                                              | Glass                                                             |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `Glass.tsx`                                                     | none: `GlassLayer`, `Glass`, `setSolid`/`useSolid`, press swell                                                    | the material                                                      |
+| `Glass.tsx`                                                     | none: `GlassLayer`, `Glass`, `setSolid`/`useSolid`                                                                 | the material                                                      |
+| `press.ts`                                                      | none: `pressRef`, Glisse's press for any element                                                                   | lights the glass layer inside                                     |
+| `Selection.tsx`                                                 | none: Glisse's selection and hold lens, for the three below                                                        | the lens                                                          |
 | `Button.tsx`                                                    | `button` (`Button`, `FloatingButton`, `buttonLook`/`ButtonFace` for other parts that look like buttons)            | glass pill and circle; filled, tinted, plain and danger are solid |
-| `SegmentedControl.tsx`                                          | `segmented-control`; its `SegmentedControlIndicator` measures, and our pill lives inside it                        | optional capsule                                                  |
-| `Tabs.tsx`                                                      | `tabs`; `TabsIndicator` measures                                                                                   | optional capsule                                                  |
+| `SegmentedControl.tsx`                                          | `segmented-control`, drawn by `Selection.tsx` (`lg-segmented`)                                                     | optional capsule                                                  |
+| `Tabs.tsx`                                                      | `tabs`: a row is a segmented control, a column keeps the liquid indicator; `TabBar` (`lg-tab-bar`)                 | optional capsule; the tab bar is glass                            |
 | `Menu.tsx`                                                      | `menu`, including `MenuContextTrigger`; also exports `popupMotion`, shared by every popup                          | thick, flat                                                       |
 | `Sheet.tsx`                                                     | `drawer` (snap points, drag, rubber band and physics are UI SDK's); `SheetOutlet` = `DrawerOutlet` scales the page | thick                                                             |
 | `Dialog.tsx`                                                    | `dialog`, `alert-dialog` (`ConfirmDialog`)                                                                         | thick, flat                                                       |
@@ -28,13 +30,13 @@ Why the material is a child layer rather than the part itself:
 | `Popover.tsx`                                                   | `popover`, `tooltip`                                                                                               | thick / regular, flat                                             |
 | `Select.tsx`                                                    | `select`                                                                                                           | thick, flat                                                       |
 | `Toolbar.tsx`                                                   | `toolbar`                                                                                                          | groups are capsules                                               |
-| `Field.tsx`                                                     | `field`, `input` (`InputGroup`, `InputClear`), `textarea`                                                          | `SearchField glass` only                                          |
-| `Switch.tsx`                                                    | `switch`                                                                                                           | solid                                                             |
+| `Field.tsx`                                                     | `field`, `input` (`InputGroup`, `InputClear`), `textarea`; `ExpandingSearch` adds `button`                         | `SearchField glass` and `ExpandingSearch`                         |
+| `Switch.tsx`                                                    | `switch`, drawn as Glisse's (`lg-switch`)                                                                          | the held thumb is a lens                                          |
 | `Choice.tsx`                                                    | `checkbox`, `radio`, `toggle` (`ChipGroup`)                                                                        | solid                                                             |
 | `Progress.tsx`                                                  | `progress`, `meter`                                                                                                | solid                                                             |
 | `Avatar.tsx`                                                    | `avatar`                                                                                                           | solid                                                             |
 | `Collapsible.tsx`                                               | `collapsible` (`Disclosure`)                                                                                       | solid                                                             |
-| `TopBar.tsx`                                                    | none: `TopBar`, `LargeTitle`, `ScrollEdge`, `useScrollFrame`                                                       | circles come from `Button`                                        |
+| `TopBar.tsx`                                                    | none: `TopBar`, `LargeTitle`, `ScrollEdge`, `useScrollFrame`; `BackButton` is a `Button`                           | circles come from `Button`                                        |
 | `Sidebar.tsx`                                                   | none: links with `aria-current`, plus the liquid selection                                                         | panel                                                             |
 | `Card.tsx`, `List.tsx`, `Badge.tsx`, `Skeleton.tsx`, `Icon.tsx` | none                                                                                                               | solid content                                                     |
 
@@ -52,27 +54,53 @@ Coverage compared with a typical app shell: Dialog/ConfirmDialog, Switch, Checkb
 - **The stretch.** The two edges arrive at different times, so the pill stretches toward its target and contracts as it lands. While stretched it thins by up to 14%, as a drop of liquid would.
 - **The lift.** `lift` grows the pill by 10% and cross-fades its opaque thumb into a clear lens. It sets down once 65% of the way there, so the pill lands as a solid thumb.
 - **At rest it's exact.** Settled springs snap to their target, so the scale is exactly 1.
-- **The Glisse bug this replaces.** Glisse's segmented control drew its pill past the last segment at full width. Ours is measured by UI SDK. `e2e/run.mjs` asserts the pill's rect equals the checked segment's rect within 1px: full width and intrinsic, every segment, four segments, after a resize, in Chromium and WebKit, at 393 and 1440 px. All 44 checks pass, the largest error being 0.018px.
+
+It now draws vertical tabs, the sidebar and the menu and select highlight. The segmented control, a row of tabs and the tab bar have Glisse's selection instead (below).
+
+## The hold lens (Glisse's, in `Selection.tsx`)
+
+- **The parts.** Inside the UI SDK root: the bar's glass, a thumb (segmented only), the labels (UI SDK's items, with room hung around them for the lifted lens), a copy of the labels the lens shows (`lg-tab-lensed`), a tinted copy clipped to the selection (`lg-tab-tint`, the tab bar's coloured label), and the lens (`lg-tab-lens`, glass with a rim). The copies are `aria-hidden`, laid out as the items are and given their measured widths.
+- **Lifted.** A press on any choice lifts the lens over it (`data-lifted`): it grows 24px wider and 16px taller (27 by 20 on a text tab bar), the thumb fades, and Glisse's `createLens` filters the copy of the labels through a displacement map of the lens's shape, so they are magnified and smeared along the rim, split into colours. On a light page the lens drops under the labels and bends the bar behind it too (Chromium's `backdrop-filter`). WebKit draws it on Glisse's WebGL stage instead (`drawn.ts`, `optics.ts`).
+- **Drag and release.** Past 6px it follows the pointer on the stiffer drag springs. On release, a tap chooses what it pressed and a drag the choice nearest the lens; either is a click on that UI SDK part (focused first without a ring), and the browser's own click is swallowed. The lens settles on whatever UI SDK then says is chosen, read off `data-checked`/`data-selected`, so a controlled value that declines the change sends it back.
+- **Widths.** Glisse's slots are equal. Ours are measured per item (a spring for the middle and one for the width), so a row of tabs keeps its own widths; a segmented control's items are as wide as the widest, as iOS's are.
+- **Ahead of time.** While the page is idle, a hidden copy of each control lifts once (`rehearse`), so the browser has readied the filters before the first real press.
+- **Still exact.** `e2e/run.mjs` asserts the thumb's rect equals the checked segment's rect, less its 2px inset, within 1px: full width and intrinsic, every segment, four segments, after a resize, in Chromium and WebKit, at 393 and 1440 px. `e2e/lens.mjs` holds, drags and releases the segmented control, tab bar, switch and a button in both engines.
 
 ## Motion constants
 
-| Spring                 | Response (s) | Damping ratio | Stiffness / damping (mass 1) | Settles      | Used for                                                                 |
-| ---------------------- | ------------ | ------------- | ---------------------------- | ------------ | ------------------------------------------------------------------------ |
-| `lead`                 | 0.26         | 0.80          | 584 / 38.7                   | 375 ms       | the pill's leading edge                                                  |
-| `trail`                | 0.42         | 0.86          | 224 / 25.7                   | 558 ms       | the pill's trailing edge                                                 |
-| `cross`                | 0.32         | 0.90          | 386 / 35.3                   | 342 ms       | the pill's other axis                                                    |
-| `lift`                 | 0.30         | 0.70          | 439 / 29.3                   | 479 ms       | thumb into lens                                                          |
-| `glide` / `glideTrail` | 0.20 / 0.26  | 0.92 / 0.94   | 987 / 57.8, 584 / 45.4       | 233 / 321 ms | menu and select highlight                                                |
-| `pop`                  | 0.38         | 0.74          | 273 / 24.5                   | 517 ms       | popups grow from their anchor, about 3% overshoot                        |
-| `dismiss`              | 0.20         | 1.00          | 987 / 62.8                   | 304 ms       | popups leave                                                             |
-| `toast`                | 0.50         | 0.80          | 158 / 20.1                   | 679 ms       | toasts arrive and restack; progress fills                                |
-| `press`                | 0.24         | 0.58          | 685 / 30.4                   | 421 ms       | press swell (1.08 for circles, 1.04 for pills), switch thumb, check mark |
+| Spring                 | Response (s) | Damping ratio | Stiffness / damping (mass 1) | Settles      | Used for                                          |
+| ---------------------- | ------------ | ------------- | ---------------------------- | ------------ | ------------------------------------------------- |
+| `lead`                 | 0.26         | 0.80          | 584 / 38.7                   | 375 ms       | the pill's leading edge                           |
+| `trail`                | 0.42         | 0.86          | 224 / 25.7                   | 558 ms       | the pill's trailing edge                          |
+| `cross`                | 0.32         | 0.90          | 386 / 35.3                   | 342 ms       | the pill's other axis                             |
+| `lift`                 | 0.30         | 0.70          | 439 / 29.3                   | 479 ms       | thumb into lens                                   |
+| `glide` / `glideTrail` | 0.20 / 0.26  | 0.92 / 0.94   | 987 / 57.8, 584 / 45.4       | 233 / 321 ms | menu and select highlight                         |
+| `pop`                  | 0.38         | 0.74          | 273 / 24.5                   | 517 ms       | popups grow from their anchor, about 3% overshoot |
+| `dismiss`              | 0.20         | 1.00          | 987 / 62.8                   | 304 ms       | popups leave                                      |
+| `toast`                | 0.50         | 0.80          | 158 / 20.1                   | 679 ms       | toasts arrive and restack; progress fills         |
+| `press`                | 0.24         | 0.58          | 685 / 30.4                   | 421 ms       | check mark, disclosure chevron                    |
+
+Glisse's springs, ported as its numbers (stiffness / damping, mass 1) and driven by its own spring loop, which its lens reads to know the page is moving:
+
+| What                                | At rest     | While a finger drags or holds | Notes                                                                  |
+| ----------------------------------- | ----------- | ----------------------------- | ---------------------------------------------------------------------- |
+| selection: middle and width         | 1024 / 58.9 | 2500 / 94                     | the thumb, the tint and the lens move as one                           |
+| selection: lift (0 to 1)            | 676 / 47.8  | 576 / 44.2                    | grows the lens by 24 × 16 px; the light page swaps over at lift 0.5    |
+| press, finger                       | 250 / 11.8  | 515 / 27.3                    | grows 15px on its longer side; the release bounces past its size       |
+| press, mouse and keys               | 230 / 23.7  | 417.6 / 29.2                  | grows 6px; a key's press shows for at least 120 ms                     |
+| press, drag                         |             |                               | up to 8px toward the pointer on a rubber band, stretched along it      |
+| switch: position and colour         | 1000 / 80   |                               | travel 57.9 of 160 at 26/67 scale; past the ends a 22nd of the overrun |
+| switch: lift                        | 2000 / 80   |                               | the thumb from 0.65 to 0.9 of its drawn size, its face fading by 85%   |
+| hold before the control keeps touch | 150 ms      |                               | a quicker vertical swipe scrolls the page                              |
 
 - **Popups** start at `scale(0.3)` from `--transform-origin`, the trigger or the press point. They leave to `scale(0.5)`. The content fades in over 220 ms with a 4px content blur, the glass layer over 140 ms. The blur is a `filter` on the menu's text layer, never on a backdrop.
 - **Large title** (scroll-linked, rAF): `p = scrollTop / titleHeight`.
   - The large title scales to `1 - 0.12p` and fades over `smoothstep(0.3, 0.8, p)`.
-  - The bar title fades in over `smoothstep(0.55, 1, p)`, rising 8px and growing from 0.94.
   - Pulled past the top, the large title grows by up to 6%.
+- **Bar title** (Glisse's docs bar): named once the large title's foot is above the bar's bottom edge, then it fades in and rises 4px over 180 ms `ease`, and is hidden only after it has faded. A new title (a push or pop) rises in the same way. With no large title it is always named.
+- **Bar items**: a leading or trailing item mounted into a bar already on screen grows from `scale(0.5)` on `pop`, its glass fading in over 140 ms and its content over 220 ms with a 4px blur (the popup numbers). A leading item taken away is kept, inert, while it shrinks to `scale(0.5)` on `dismiss` and fades, then goes.
+- **Width morphs** (`BackButton` labels, `ExpandingSearch`): Glisse's button-width spring, stiffness 600 and damping 46 (`springs.morph`). While a back button's width springs, its content stays at its near end and what doesn't fit is cut off, the chevron held where the circle centres it.
+- **Expanding search**: one progress spring `p` (0 the button, 1 the field). Width `circle + (row − 2·circle − 8)·p`; its far margin grows to `circle + 8` so the close circle takes the button's place; the text fades over `p` 0.35–0.8; the close circle scales from 0 over `p` 0.2–1. Nothing about the field's layout changes between the two states, only its width, so the magnifier never moves.
 - **Edge blur.** Five stacked `backdrop-filter` bands (1, 2, 4, 8 and 16 px), each masked to its own band, plus a wash of the page colour. They fade in as content scrolls under them, using the opacity of the blurred element itself. Blur radii never animate.
 - **Reduced motion.** Springs jump to their end (`createSpring` checks on every `set`). Every transition has a `0s` branch under `prefers-reduced-motion`, and the skeleton shimmer stops.
 
@@ -107,14 +135,15 @@ Not taken: its CSS files and BEM classes (StyleX instead), its game-screen layer
 
 - **Static checks:** `bun run verify` (typecheck, oxlint with type info and the StyleX rules, format check) and `bun run test` (Vitest: spring maths against a numerical solution, frame-rate independence, velocity kept on retarget, easing tokens in sync, contrast, the indicator landing exactly and stretching, and role/keyboard checks for each component).
 - **Pill alignment:** `node e2e/run.mjs`, in Chromium 159 and WebKit 27.2 (Windows builds).
+- **The press and the hold lens:** `node e2e/lens.mjs`, on the real clock in both engines at 393 and 1440 px (64 checks), plus frame-by-frame contact sheets of each press and drag recorded beside Glisse's own site (Chromium with an iPhone user agent and touch, so Glisse's WebKit paths run) and compared by eye.
 - **Screenshots:** `node e2e/shoot.mjs chromium,webkit,iossim`, light and dark, at 393×852@3x and 1440×900. `iossim` is Chromium with an iPhone Safari user agent, so Glisse takes its WebKit code path while the blur still paints. The Windows WebKit build paints no `backdrop-filter` at all, so its shots show tint without frost.
 
 ## Needs a real iPhone (and a Mac)
 
 1. **The WebKit bend over live DOM.** Glisse's canvas painter bends the marked feed under the circles, the segmented control and the floating button. Check the menus too: they are `flat` by design and should look frosted, not bent.
 2. **Motion feel at 120 Hz:**
-   - the pill's stretch and lens (is a 10% lift too much on a 36px thumb?);
-   - drag-to-select on the thumb with `touch-action: pan-y`;
+   - the hold lens on the segmented control, tab bar and switch, and the press on buttons, against Glisse's site on the same phone;
+   - drag-to-select on the thumb with `touch-action: pan-y` and the 150 ms hold;
    - menu pop overshoot;
    - the sheet with UI SDK's scroll-snap driver: detents, rubber band, and the page scaling at the large detent.
 3. **Scroll performance with both edge blurs** (ten backdrop layers) plus four glass controls, recorded in a Safari timeline. Drop to three layers per edge if frames drop.

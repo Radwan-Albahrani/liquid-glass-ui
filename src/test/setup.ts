@@ -12,9 +12,15 @@ const nothing = () => undefined;
 HTMLElement.prototype.showPopover = nothing;
 HTMLElement.prototype.hidePopover = nothing;
 Element.prototype.getAnimations = () => [];
+Element.prototype.animate = () =>
+  ({ finished: Promise.resolve(), cancel: nothing, finish: nothing, addEventListener: nothing }) as unknown as Animation;
 Element.prototype.scrollIntoView = nothing;
 Element.prototype.checkVisibility = () => true;
 Element.prototype.getClientRects = () => [] as unknown as DOMRectList;
+// nor pointer capture, which the selection, the switch and the press take while a pointer drags them
+Element.prototype.setPointerCapture = nothing;
+Element.prototype.releasePointerCapture = nothing;
+Element.prototype.hasPointerCapture = () => false;
 document.elementFromPoint = () => null;
 document.elementsFromPoint = () => [];
 globalThis.ResizeObserver = class {

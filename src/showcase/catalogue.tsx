@@ -62,6 +62,8 @@ import {
   SheetTrigger,
   Skeleton,
   Switch,
+  TabBar,
+  TabBarItem,
   Tabs,
   TabsList,
   TabsPanel,
@@ -72,6 +74,7 @@ import {
   Tooltip,
 } from '../index';
 import { colors, radius, space, text } from '../tokens/tokens.stylex';
+import { NavigationDemo, SearchDemo } from './navigation';
 import { PHOTO } from './sample';
 
 const styles = stylex.create({
@@ -270,6 +273,34 @@ export const ENTRIES: Entry[] = [
     ),
   },
   {
+    id: 'tab-bar',
+    title: 'Tab bar',
+    parts: 'tabs',
+    render: () => (
+      <div {...stylex.props(styles.stack)}>
+        <div {...stage}>
+          <TabBar aria-label="Sections" defaultValue="home" data-test="icons">
+            <TabBarItem value="home" icon={<Icon name="home" />}>
+              Home
+            </TabBarItem>
+            <TabBarItem value="search" icon={<Icon name="search" />}>
+              Search
+            </TabBarItem>
+            <TabBarItem value="library" icon={<Icon name="library" />}>
+              Library
+            </TabBarItem>
+          </TabBar>
+          <TabBar aria-label="Range" defaultValue="week" data-test="labels">
+            <TabBarItem value="day">Day</TabBarItem>
+            <TabBarItem value="week">Week</TabBarItem>
+            <TabBarItem value="month">Month</TabBarItem>
+          </TabBar>
+        </div>
+        <p {...stylex.props(styles.note)}>Tap a tab, use the arrow keys, or hold the selection and drag it.</p>
+      </div>
+    ),
+  },
+  {
     id: 'menu',
     title: 'Menu and context menu',
     parts: 'menu',
@@ -384,6 +415,18 @@ export const ENTRIES: Entry[] = [
     title: 'Switch, checkbox, radio, chips',
     parts: 'switch, checkbox, radio, toggle',
     render: () => <Choices />,
+  },
+  {
+    id: 'navigation',
+    title: 'Top bar and back button',
+    parts: 'button, input',
+    render: () => <NavigationDemo />,
+  },
+  {
+    id: 'search',
+    title: 'Expanding search',
+    parts: 'input, button',
+    render: () => <SearchDemo />,
   },
   {
     id: 'fields',
