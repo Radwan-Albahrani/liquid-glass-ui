@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.3] - 2026-12-02
+
+### Added
+
+- `ExpandingSearch` takes `weight` and `flat` for its open field, and opens thick and flat by default: over busy content its text stays readable and nothing behind it is bent (in WebKit the bend drew the rows under it as mirrored text). Closed, it is still a regular glass button that bends.
+- `ExpandingSearch` takes `dock="viewport"`: open, it is laid over the visible viewport (`visualViewport`), the field at its foot, so on a phone it rides on the keyboard or above Safari's bar, clearing the home indicator when nothing covers it. Its `children` (or a function given `{ height }`, the room left) sit above the field: the results. It follows the viewport's `resize` and `scroll`, and lets go of them on close. The row keeps its height in the page meanwhile.
+- `TabBarItem` (and `TabsTab`) takes `badge`: a count, or `true` for a dot, drawn as iOS 26's small red capsule on the icon's top end (after the label on a tab without one), and in the hold lens's copy too. It is read with the tab's name ("Needs you, 3"; a dot's "Alerts, new"); `badgeLabel` says something else in its place.
+- `e2e/search.mjs`: the docked field's foot on the visual viewport's, as the window shrinks and under a pinch zoom (Chromium's page scale), undocked on close, flat glass open; a badge on its icon and in the lens's copy, and its tab's name. Phone and desktop, light and dark.
+- Catalogue: a docked search over a feed, and a tab bar with badges.
+
 ## [0.2.2] - 2026-12-02
 
 ### Changed
@@ -68,6 +78,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.3]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.3
 [0.2.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.2
 [0.2.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.0

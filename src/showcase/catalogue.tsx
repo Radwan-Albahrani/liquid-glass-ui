@@ -75,7 +75,7 @@ import {
   Tooltip,
 } from '../index';
 import { colors, radius, space, text } from '../tokens/tokens.stylex';
-import { NavigationDemo, SearchDemo } from './navigation';
+import { DockedSearchDemo, NavigationDemo, SearchDemo } from './navigation';
 import { PHOTO } from './sample';
 
 const styles = stylex.create({
@@ -331,7 +331,25 @@ export const ENTRIES: Entry[] = [
             <TabBarItem value="month">Month</TabBarItem>
           </TabBar>
         </div>
-        <p {...stylex.props(styles.note)}>Tap a tab, use the arrow keys, or hold the selection and drag it.</p>
+        <div {...stage}>
+          <TabBar aria-label="Hub" defaultValue="home" data-test="badges">
+            <TabBarItem value="home" icon={<Icon name="home" />}>
+              Home
+            </TabBarItem>
+            <TabBarItem value="needs" icon={<Icon name="inbox" />} badge={3}>
+              Needs you
+            </TabBarItem>
+            <TabBarItem value="agents" icon={<Icon name="bot" />} badge={12}>
+              Agents
+            </TabBarItem>
+            <TabBarItem value="alerts" icon={<Icon name="bell" />} badge>
+              Alerts
+            </TabBarItem>
+          </TabBar>
+        </div>
+        <p {...stylex.props(styles.note)}>
+          Tap a tab, use the arrow keys, or hold the selection and drag it. A badge is read with its tab: “Needs you, 3”.
+        </p>
       </div>
     ),
   },
@@ -462,6 +480,12 @@ export const ENTRIES: Entry[] = [
     title: 'Expanding search',
     parts: 'input, button',
     render: () => <SearchDemo />,
+  },
+  {
+    id: 'search-dock',
+    title: 'Docked search',
+    parts: 'input, button',
+    render: () => <DockedSearchDemo />,
   },
   {
     id: 'fields',

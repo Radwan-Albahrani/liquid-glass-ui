@@ -88,6 +88,36 @@ describe('TabBar', () => {
     await user.click(screen.getByRole('tab', { name: 'Search' }));
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Search page');
   });
+
+  it('reads a badge with its tab, and draws it in the lens’s copy too', () => {
+    const { container } = render(
+      <TabBar aria-label="Hub" defaultValue="home">
+        <TabBarItem value="home" icon={<svg />}>
+          Home
+        </TabBarItem>
+        <TabBarItem value="needs" icon={<svg />} badge={3}>
+          Needs you
+        </TabBarItem>
+        <TabBarItem value="alerts" icon={<svg />} badge>
+          Alerts
+        </TabBarItem>
+        <TabBarItem value="runs" icon={<svg />} badge={2} badgeLabel="2 failed">
+          Runs
+        </TabBarItem>
+      </TabBar>,
+    );
+    const bar = screen.getByRole('tablist', { name: 'Hub' });
+    expect(within(bar).getByRole('tab', { name: 'Home' })).toBeInTheDocument();
+    expect(within(bar).getByRole('tab', { name: 'Needs you, 3' })).toBeInTheDocument();
+    expect(within(bar).getByRole('tab', { name: 'Alerts, new' })).toBeInTheDocument();
+    expect(within(bar).getByRole('tab', { name: 'Runs, 2 failed' })).toBeInTheDocument();
+    // on the icon in the tab, and in the lens's and the tint's copies, all hidden from assistive technology
+    const needs = within(bar).getByRole('tab', { name: 'Needs you, 3' });
+    expect(needs.querySelector('.lg-tab-icon [data-badge]')).toHaveTextContent('3');
+    const lensed = container.querySelector('.lg-tab-lensed');
+    expect(lensed?.querySelectorAll('[data-badge]')).toHaveLength(3);
+    expect(container.querySelector('.lg-tab-tint')?.querySelectorAll('[data-badge]')).toHaveLength(3);
+  });
 });
 
 describe('Tabs', () => {
@@ -260,6 +290,66 @@ describe('controls', () => {
     expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus();
     expect(screen.getByRole('searchbox', { hidden: true })).toHaveValue('');
     expect(changed.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it('ExpandingSearch is a glass button that bends, and opens thick and flat unless told otherwise', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <>
+        <ExpandingSearch label="Find" />
+        <ExpandingSearch label="Bend" flat={false} />
+      </>,
+    );
+    const refraction = () => [...container.querySelectorAll('[data-glisse-refraction]')].length;
+    expect(refraction()).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Find' }));
+    expect(container.querySelectorAll('[data-glisse-refraction="off"]')).toHaveLength(1);
+    expect(
+      screen.getByRole('searchbox', { name: 'Find' }).closest('[data-open]')?.querySelector('[data-glisse-refraction="off"]'),
+    ).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Bend' }));
+    // the first, left empty, closed as focus left it; the second refracts open
+    expect(refraction()).toBe(0);
+  });
+
+  it('ExpandingSearch docks to the visible viewport while open, results above, and lets go of it on close', async () => {
+    const user = userEvent.setup();
+    const view = Object.assign(new EventTarget(), { offsetTop: 120, offsetLeft: 0, width: 390, height: 400 });
+    const add = vi.spyOn(view, 'addEventListener');
+    const remove = vi.spyOn(view, 'removeEventListener');
+    vi.stubGlobal('visualViewport', view);
+    const rooms: number[] = [];
+    try {
+      const { container } = render(
+        <ExpandingSearch dock="viewport">
+          {({ height }) => {
+            rooms.push(height);
+            return <p>Results</p>;
+          }}
+        </ExpandingSearch>,
+      );
+      expect(screen.queryByText('Results')).not.toBeInTheDocument();
+      expect(add).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Search' }));
+      const dock = container.querySelector<HTMLElement>('[data-docked]');
+      expect(dock?.style.top).toBe('120px');
+      expect(dock?.style.height).toBe('400px');
+      expect(screen.getByText('Results')).toBeInTheDocument();
+      expect(add.mock.calls.map(([type]) => type).sort()).toEqual(['resize', 'scroll']);
+      // the keyboard comes up: the viewport shrinks and the dock follows it
+      act(() => {
+        Object.assign(view, { height: 300 });
+        view.dispatchEvent(new Event('resize'));
+      });
+      expect(dock?.style.height).toBe('300px');
+      expect(rooms.at(-1)).toBeLessThan(rooms.find((room) => room > 0) ?? Infinity);
+      await user.keyboard('{Escape}');
+      expect(container.querySelector('[data-docked]')).toBeNull();
+      expect(screen.queryByText('Results')).not.toBeInTheDocument();
+      expect(remove.mock.calls.map(([type]) => type).sort()).toEqual(['resize', 'scroll']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('Button names an icon-only circle', () => {

@@ -15,8 +15,8 @@ import {
   ToolbarGroup,
   TopBar,
 } from '../index';
-import { colors, radius, space, text } from '../tokens/tokens.stylex';
-import { PHOTO } from './sample';
+import { colors, glass, radius, space, text } from '../tokens/tokens.stylex';
+import { ITEMS, PHOTO } from './sample';
 
 const styles = stylex.create({
   // a phone-sized screen: its transform makes it the box the bar's fixed layers are placed in
@@ -73,6 +73,9 @@ const styles = stylex.create({
     backgroundPosition: 'center',
   }),
   stack: { display: 'grid', gap: space.lg, maxWidth: 560 },
+  dockRow: { display: 'flex' },
+  // the results float over the page, parted from it as glass is
+  results: { margin: 1, borderRadius: radius.lg, boxShadow: `0 0 0 1px ${glass.edge}, ${glass.shadow}` },
   note: { margin: 0, fontSize: text.footnote, color: colors.muted },
 });
 
@@ -168,6 +171,54 @@ export function SearchDemo() {
         <ExpandingSearch />
       </div>
       <p {...stylex.props(styles.note)}>Press the magnifier. Escape, the close button or leaving it empty puts it back.</p>
+    </div>
+  );
+}
+
+/** Over busy rows, docked to the foot of the visible viewport (on a phone, on the keyboard) with its results above. */
+export function DockedSearchDemo() {
+  const [query, setQuery] = useState('');
+  const found = ITEMS.filter((item) => `${item.title} ${item.who}`.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <div {...stylex.props(styles.stack)} data-dock-demo="">
+      <List aria-label="Feed">
+        {ITEMS.map((item, i) => (
+          <Row key={item.id} title={item.title} detail={item.text} last={i === ITEMS.length - 1} />
+        ))}
+      </List>
+      <div {...stylex.props(styles.dockRow)}>
+        <ExpandingSearch
+          size="lg"
+          dock="viewport"
+          placeholder="Approvals, agents, people"
+          onValueChange={(value: string) => {
+            setQuery(value);
+          }}
+          onExpandedChange={(open) => {
+            if (!open) setQuery('');
+          }}
+        >
+          {({ height }) =>
+            query.trim() ? (
+              <div data-room={height} {...stylex.props(styles.results)}>
+                <List aria-label="Results">
+                  {found.length ? (
+                    found.map((item, i) => (
+                      <Row key={item.id} title={item.title} detail={item.who} last={i === found.length - 1} />
+                    ))
+                  ) : (
+                    <Row title="No results" last />
+                  )}
+                </List>
+              </div>
+            ) : null
+          }
+        </ExpandingSearch>
+      </div>
+      <p {...stylex.props(styles.note)}>
+        Open, the field is thick and flat, so the rows behind never bend into it, and it rides the foot of the visible viewport:
+        on a phone, the keyboard. Type to see results above it.
+      </p>
     </div>
   );
 }

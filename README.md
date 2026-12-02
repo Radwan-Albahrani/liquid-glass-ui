@@ -53,7 +53,7 @@
 Releases are git tags. Install one straight from GitHub, together with the peer dependencies:
 
 ```sh
-bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.2
+bun add github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
 bun add @ui-sdk/react@0.1.0-beta.19 @ui-sdk/core@0.1.0-beta.19 @stylexjs/stylex@0.19.2 react react-dom
 bun add -d @stylexjs/unplugin@0.19.2
 ```
@@ -62,9 +62,9 @@ bun add -d @stylexjs/unplugin@0.19.2
 <summary>npm, pnpm and Yarn</summary>
 
 ```sh
-npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.2
-pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.2
-yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.2
+npm install github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
+pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
+yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.2.3
 ```
 
 Then add the same peer dependencies and `@stylexjs/unplugin` with your package manager.
@@ -223,7 +223,7 @@ Every tile opens that component in the live catalogue. The [demo app](https://ra
 | `Button`, `FloatingButton`                                                                                                                                                  | `button`                                                   |
 | `SegmentedControl`, `SegmentedControlItem`                                                                                                                                  | `segmented-control`                                        |
 | `Tabs`, `TabsList`, `TabsTab`, `TabsTabIcon`, `TabsPanel`                                                                                                                   | `tabs`                                                     |
-| `TabBar`, `TabBarItem` (iOS 26's floating tab bar, on its own or as a `Tabs` list)                                                                                          | `tabs`                                                     |
+| `TabBar`, `TabBarItem` (iOS 26's floating tab bar, on its own or as a `Tabs` list; `badge` on a tab's icon)                                                                 | `tabs`                                                     |
 | `Menu`, `MenuTrigger`, `MenuContent`, `MenuItem`, `MenuItemIcon`, `MenuRadioItem`, `MenuCheckboxItem`, `MenuGroup`, `MenuGroupLabel`, `MenuSeparator`, `MenuContextTrigger` | `menu`                                                     |
 | `Sheet`, `SheetTrigger`, `SheetContent`, `SheetTitle`, `SheetDescription`, `SheetClose`, `SheetOutlet`                                                                      | `drawer`                                                   |
 | `Dialog`, `DialogTrigger`, `DialogContent`, `DialogTitle`, `DialogDescription`, `DialogClose`, `ConfirmDialog`                                                              | `dialog`, `alert-dialog`                                   |
@@ -232,7 +232,7 @@ Every tile opens that component in the live catalogue. The [demo app](https://ra
 | `Select`, `SelectTrigger`, `SelectContent`, `SelectItem`                                                                                                                    | `select`                                                   |
 | `Toolbar`, `ToolbarGroup`, `ToolbarButton`, `ToolbarSeparator`, `ToolbarTitle`                                                                                              | `toolbar`                                                  |
 | `Field`, `FieldLabel`, `FieldDescription`, `FieldError`, `Input`, `Textarea`, `SearchField`                                                                                 | `field`, `input`, `textarea`                               |
-| `ExpandingSearch` (a search button that stretches into the field)                                                                                                           | `input`, `button`                                          |
+| `ExpandingSearch` (a search button that stretches into the field; `dock="viewport"` rides the keyboard)                                                                     | `input`, `button`                                          |
 | `Switch`                                                                                                                                                                    | `switch`                                                   |
 | `Checkbox`, `CheckboxRow`, `RadioGroup`, `Radio`, `RadioRow`, `RadioCard`, `ChipGroup`                                                                                      | `checkbox`, `radio`, `toggle`                              |
 | `Progress`, `Meter`                                                                                                                                                         | `progress`, `meter`                                        |
@@ -373,6 +373,7 @@ bun run verify         # typecheck, lint (oxlint with type info and StyleX rules
 bun run test           # unit and behaviour tests (Vitest, Testing Library)
 bun run e2e            # pill alignment in Chromium and WebKit (Playwright; needs the dev server)
 bun run e2e:prod       # the production build: no console errors, Glisse's stylesheet in, no stray hidden copies (after build:site)
+node e2e/search.mjs    # the docked search on the visual viewport, and tab badges (needs the dev server)
 bun run build          # verify, build the site into dist/, then the single-file demo
 bun run demo           # dist-demo/liquid-glass.html: the demo app in one file, no network loads
 bun run readme-assets  # regenerate the README images in .github/assets (needs the dev server)

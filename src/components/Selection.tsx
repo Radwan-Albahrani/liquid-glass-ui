@@ -6,6 +6,7 @@
 // it lands on, and the selection is read back off the parts. Choices may differ in width.
 import * as stylex from '@stylexjs/stylex';
 import { Children, isValidElement, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { colors, font, radius } from '../tokens/tokens.stylex';
 import {
   createBackdropLens,
   createLens,
@@ -500,6 +501,38 @@ const styles = stylex.create({
   // the labels fill the bar, which may be stretched across its container
   labels: { flexGrow: 1, minWidth: 0 },
   equal: { display: 'grid', gridAutoFlow: 'column', gridAutoColumns: '1fr' },
+  // iOS 26's tab badge: a small red capsule over the icon's top end, or after a label without one
+  badge: {
+    display: 'inline-grid',
+    placeItems: 'center',
+    boxSizing: 'border-box',
+    minWidth: 17,
+    height: 17,
+    paddingInline: 5,
+    marginInlineStart: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.badFill,
+    color: colors.onAccent,
+    fontFamily: font.sans,
+    fontSize: 12,
+    fontWeight: 600,
+    lineHeight: 1,
+    letterSpacing: 0,
+    fontVariantNumeric: 'tabular-nums',
+    whiteSpace: 'nowrap',
+  },
+  dot: { minWidth: 10, width: 10, height: 10, paddingInline: 0 },
+  badged: { position: 'relative' },
+  onIcon: { position: 'absolute', top: -4, insetInlineStart: 'calc(100% - 10px)', marginInlineStart: 0 },
+  // read with the label, never seen
+  unseen: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    clipPath: 'inset(50%)',
+    whiteSpace: 'nowrap',
+  },
 });
 
 /** StyleX's props with one of Glisse's classes before its own, which is how its stylesheet finds the part. */
@@ -508,25 +541,89 @@ export const withClass = (name: string, props: { className?: string; style?: CSS
   className: props.className ? `${name} ${props.className}` : name,
 });
 
+/** A count on a choice, or `true` for a dot. */
+export type ChoiceBadge = number | string | true;
+
+/** What a badge adds to its choice's name: the count, or for a dot its label ("new" unless given). */
+export const badgeName = (badge: ChoiceBadge | undefined, label?: string) =>
+  badge === undefined ? undefined : (label ?? (badge === true ? 'new' : String(badge)));
+
+/** The badge as drawn, on a choice's icon or after its text; its name is read with the label (see badgeName). */
+export function BadgeMark({ badge, onIcon }: { badge: ChoiceBadge; onIcon?: boolean }) {
+  const dot = badge === true;
+  return (
+    <span aria-hidden {...stylex.props(styles.badge, dot && styles.dot, onIcon && styles.onIcon)} data-badge="">
+      {dot ? null : badge}
+    </span>
+  );
+}
+
 /** A choice's face: its label, under its icon if it has one, in the classes the selection's copies share. */
-export function ChoiceFace({ icon, children }: { icon?: ReactNode; children?: ReactNode }) {
-  if (icon === undefined) return <span className="lg-tab-text">{children}</span>;
+export function ChoiceFace({
+  icon,
+  badge,
+  badgeLabel,
+  children,
+}: {
+  icon?: ReactNode;
+  badge?: ChoiceBadge;
+  badgeLabel?: string;
+  children?: ReactNode;
+}) {
+  const label = <NamedLabel named={badgeName(badge, badgeLabel)}>{children}</NamedLabel>;
+  if (icon === undefined)
+    return (
+      <span className="lg-tab-text">
+        {label}
+        {badge !== undefined && <BadgeMark badge={badge} />}
+      </span>
+    );
   return (
     <>
-      <span className="lg-tab-icon" aria-hidden>
+      <span aria-hidden {...withClass('lg-tab-icon', stylex.props(badge !== undefined && styles.badged))}>
         {icon}
+        {badge !== undefined && <BadgeMark badge={badge} onIcon />}
       </span>
-      <span className="lg-tab-label">{children}</span>
+      <span className="lg-tab-label">{label}</span>
     </>
   );
 }
 
+/**
+ * A label read with its badge's name ("Needs you, 3"). The whole name is one hidden run of text: browsers would put
+ * a space before a separate hidden run, as it's out of the line.
+ */
+export function NamedLabel({ named, children }: { named: string | undefined; children?: ReactNode }) {
+  if (named === undefined) return children;
+  return (
+    <>
+      <span aria-hidden>{children}</span>
+      <span {...stylex.props(styles.unseen)}>
+        {children}, {named}
+      </span>
+    </>
+  );
+}
+
+export interface ChoiceFaceData {
+  value: string;
+  icon?: ReactNode;
+  badge?: ChoiceBadge;
+  badgeLabel?: string;
+  label: ReactNode;
+}
+
 /** The faces of the choices among `children`, by their `value`, for the selection's copies of them. */
-export function facesOf(children: ReactNode): { value: string; icon?: ReactNode; label: ReactNode }[] {
+export function facesOf(children: ReactNode): ChoiceFaceData[] {
   return Children.toArray(children).flatMap((child) => {
-    if (!isValidElement<{ value?: unknown; icon?: ReactNode; children?: ReactNode }>(child)) return [];
-    const { value, icon, children: label } = child.props;
-    return typeof value === 'string' ? [{ value, icon, label }] : [];
+    if (
+      !isValidElement<{ value?: unknown; icon?: ReactNode; badge?: ChoiceBadge; badgeLabel?: string; children?: ReactNode }>(
+        child,
+      )
+    )
+      return [];
+    const { value, icon, badge, badgeLabel, children: label } = child.props;
+    return typeof value === 'string' ? [{ value, icon, badge, badgeLabel, label }] : [];
   });
 }
 
@@ -545,7 +642,7 @@ export function SelectionParts({
 }: {
   bar: RefObject<HTMLElement | null>;
   kind: SelectionKind;
-  faces: { value: string; icon?: ReactNode; label: ReactNode }[];
+  faces: ChoiceFaceData[];
   /** Frosts without bending, for a bar that sits in content rather than floats over it. */
   flat?: boolean;
   /** Every choice as wide as the widest, as iOS lays out a segmented control's. */
@@ -572,7 +669,9 @@ export function SelectionParts({
 
   const copies = faces.map((face) => (
     <span key={face.value} className="lg-tab-copy">
-      <ChoiceFace icon={face.icon}>{face.label}</ChoiceFace>
+      <ChoiceFace icon={face.icon} badge={face.badge} badgeLabel={face.badgeLabel}>
+        {face.label}
+      </ChoiceFace>
     </span>
   ));
   return (

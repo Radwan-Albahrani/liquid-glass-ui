@@ -12,7 +12,7 @@ import { boxFromVars, itemAt, useLiquid } from '../motion/liquid';
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { GlassLayer, glassHost } from './Glass';
 import { merge } from './merge';
-import { ChoiceFace, facesOf, SelectionParts, withClass } from './Selection';
+import { BadgeMark, badgeName, ChoiceFace, facesOf, NamedLabel, SelectionParts, withClass, type ChoiceBadge } from './Selection';
 
 const TAB = '[data-slot="tabs-tab"]';
 // inside a Tabs root, and whether its tabs stack; a tab bar's tabs are drawn as its own
@@ -204,21 +204,28 @@ function VerticalList({ glass: floating, className, style, children, ...props }:
 export type TabsTabProps = ComponentProps<typeof TabPart> & {
   /** An icon before the label, or above it in a tab bar. */
   icon?: ReactNode;
+  /** A red count on the icon (after the label without one), or `true` for a dot. It's read with the tab's name. */
+  badge?: ChoiceBadge;
+  /** What the badge adds to the tab's name, when the count alone would be unclear; a dot's is "new" otherwise. */
+  badgeLabel?: string;
 };
 
-export function TabsTab({ icon, className, style, children, ...props }: TabsTabProps) {
+export function TabsTab({ icon, badge, badgeLabel, className, style, children, ...props }: TabsTabProps) {
   const shape = useContext(Shape);
   if (shape.vertical)
     return (
       <TabPart {...props} {...merge(stylex.props(styles.tabVertical), { className, style })}>
         {icon}
-        {children as ReactNode}
+        <NamedLabel named={badgeName(badge, badgeLabel)}>{children as ReactNode}</NamedLabel>
+        {badge !== undefined && <BadgeMark badge={badge} />}
       </TabPart>
     );
   return (
     <TabPart {...props} {...merge(withClass('lg-tab', stylex.props(!shape.bar && styles.tab)), { className, style })}>
       <span className="lg-tab-face">
-        <ChoiceFace icon={icon}>{children as ReactNode}</ChoiceFace>
+        <ChoiceFace icon={icon} badge={badge} badgeLabel={badgeLabel}>
+          {children as ReactNode}
+        </ChoiceFace>
       </span>
     </TabPart>
   );
@@ -268,5 +275,5 @@ export function TabBar({ value, defaultValue, onValueChange, className, style, c
 
 export type TabBarItemProps = TabsTabProps;
 
-/** A tab of a TabBar: its `icon` over its label. */
+/** A tab of a TabBar: its `icon` over its label, and a `badge` on the icon. */
 export const TabBarItem = TabsTab;

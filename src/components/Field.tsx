@@ -8,13 +8,13 @@ import {
 import { Button as ButtonPart } from '@ui-sdk/react/button';
 import { createInputController, Input as InputPart, InputClear, InputGroup } from '@ui-sdk/react/input';
 import { Textarea as TextareaPart } from '@ui-sdk/react/textarea';
-import { useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { springs } from '../motion/presets';
 import { createSpring, type Spring } from '../motion/spring';
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { buttonLook, ButtonFace, usePressRef } from './Button';
-import { GlassLayer, glassHost } from './Glass';
+import { GlassLayer, glassHost, type GlassWeight } from './Glass';
 import { Icon } from './Icon';
 import { merge } from './merge';
 import { pressRef } from './press';
@@ -150,6 +150,8 @@ export function SearchField({
    and back on Glisse's button-width spring (github.com/0kzh/glisse, MIT), the magnifier staying put while the
    field's text comes in beside it, and a close circle grows in where the button was. */
 
+const GAP = 8;
+
 const expanding = stylex.create({
   row: {
     position: 'relative',
@@ -159,6 +161,39 @@ const expanding = stylex.create({
     flexGrow: 1,
     minWidth: 0,
     pointerEvents: 'none',
+  },
+  // what docks: the results over the line the field and the close circle share
+  dock: {
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'flex-end',
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  // fixed over the visible viewport; place() sets where and how big
+  docked: {
+    position: 'fixed',
+    zIndex: 40,
+    top: 0,
+    left: 0,
+    boxSizing: 'border-box',
+    paddingBlock: GAP,
+    paddingInline: space.xl,
+  },
+  results: {
+    flexShrink: 1,
+    minHeight: 0,
+    marginBottom: GAP,
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    pointerEvents: 'auto',
+  },
+  line: {
+    position: 'relative',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    minWidth: 0,
   },
   field: {
     position: 'relative',
@@ -212,7 +247,7 @@ const expanding = stylex.create({
   },
 });
 
-export type ExpandingSearchProps = Omit<ComponentProps<typeof InputPart>, 'size'> & {
+export type ExpandingSearchProps = Omit<ComponentProps<typeof InputPart>, 'size' | 'children'> & {
   /** Names the button, and the field once open. */
   label?: string;
   closeLabel?: string;
@@ -221,10 +256,20 @@ export type ExpandingSearchProps = Omit<ComponentProps<typeof InputPart>, 'size'
   size?: 'md' | 'lg';
   defaultExpanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
+  /** The open field's glass. `thick` (the default) keeps its text readable over busy content; closed it's a glass button. */
+  weight?: GlassWeight;
+  /** Whether the open field frosts without bending what's behind it (the default). Closed, it bends as a button does. */
+  flat?: boolean;
+  /**
+   * `viewport` docks the open field to the foot of the visible viewport (`visualViewport`), so on a phone it rides on
+   * the keyboard or Safari's bar. It is `position: fixed`: keep it out from under an ancestor that clips.
+   */
+  dock?: 'viewport';
+  /** Docked and open, what sits above the field (results); a function is given the height there is room for. */
+  children?: ReactNode | ((room: { height: number }) => ReactNode);
 };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-const GAP = 8;
 
 /**
  * A glass search button that stretches into a search field across the room its row has, and draws back into the
@@ -238,6 +283,10 @@ export function ExpandingSearch({
   size = 'md',
   defaultExpanded = false,
   onExpandedChange,
+  weight = 'thick',
+  flat = true,
+  dock,
+  children,
   controller: given,
   className,
   style,
@@ -246,8 +295,12 @@ export function ExpandingSearch({
 }: ExpandingSearchProps) {
   const [open, setOpen] = useState(defaultExpanded);
   const [own] = useState(createInputController);
+  const [room, setRoom] = useState(0);
   const controller = given ?? own;
+  const docked = open && dock === 'viewport';
   const row = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLSpanElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -256,7 +309,7 @@ export function ExpandingSearch({
   const pressed = useRef(false);
 
   useLayoutEffect(() => {
-    const r = row.current;
+    const r = line.current;
     const f = field.current;
     const x = close.current;
     if (!r || !f || !x) return;
@@ -287,6 +340,45 @@ export function ExpandingSearch({
     // made once: `defaultExpanded` only places it
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // docked: laid over the visible viewport, which shrinks above a phone's keyboard and moves as it scrolls
+  useLayoutEffect(() => {
+    const r = row.current;
+    const d = dockRef.current;
+    const l = line.current;
+    if (!docked || !r || !d || !l) return;
+    // the row keeps its place in the page while its field is away
+    r.style.minHeight = `${l.offsetHeight}px`;
+    const place = () => {
+      const view = window.visualViewport;
+      const top = view?.offsetTop ?? 0;
+      const height = view?.height ?? window.innerHeight;
+      // a transformed ancestor moves what's fixed, so it's placed from where it lands
+      const box = d.getBoundingClientRect();
+      d.style.top = `${top - (box.top - (parseFloat(d.style.top) || 0))}px`;
+      d.style.left = `${(view?.offsetLeft ?? 0) - (box.left - (parseFloat(d.style.left) || 0))}px`;
+      d.style.width = `${view?.width ?? window.innerWidth}px`;
+      d.style.height = `${height}px`;
+      // over the keyboard the home indicator's inset is under it; at the screen's foot the field clears it
+      const covered = window.innerHeight - (top + height) > 1;
+      d.style.paddingBottom = covered ? '' : `max(${GAP}px, env(safe-area-inset-bottom))`;
+      const pad = getComputedStyle(d);
+      const padding = (parseFloat(pad.paddingTop) || 0) + (parseFloat(pad.paddingBottom) || 0);
+      setRoom(Math.max(0, Math.floor(height - padding - l.offsetHeight - GAP)));
+    };
+    place();
+    const view = window.visualViewport;
+    view?.addEventListener('resize', place);
+    view?.addEventListener('scroll', place);
+    window.addEventListener('resize', place);
+    return () => {
+      view?.removeEventListener('resize', place);
+      view?.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+      r.style.minHeight = '';
+      for (const key of ['top', 'left', 'width', 'height', 'paddingBottom'] as const) d.style[key] = '';
+    };
+  }, [docked]);
 
   const expand = () => {
     flushSync(() => {
@@ -319,70 +411,77 @@ export function ExpandingSearch({
         if (open && !row.current?.contains(e.relatedTarget) && !controller.getValue()) collapse(false);
       }}
     >
-      <InputGroup
-        ref={pressable}
-        data-open={open ? '' : undefined}
-        {...stylex.props(glassHost, expanding.field, size === 'lg' && expanding.large)}
-        onPointerDownCapture={() => {
-          pressed.current = true;
-        }}
-        onFocus={() => {
-          field.current?.toggleAttribute('data-focus-ring', !pressed.current);
-          pressed.current = false;
-        }}
-        onBlur={() => {
-          field.current?.removeAttribute('data-focus-ring');
-        }}
-      >
-        <GlassLayer />
-        <span {...stylex.props(expanding.glyph)}>
-          <Icon name="search" />
-        </span>
-        <InputPart
-          ref={input}
-          type="search"
-          aria-label={label}
-          placeholder={placeholder}
-          tabIndex={open ? undefined : -1}
-          aria-hidden={open ? undefined : true}
-          data-fades=""
-          controller={controller}
-          onKeyDown={(e) => {
-            onKeyDown?.(e);
-            if (e.key !== 'Escape' || e.defaultPrevented) return;
-            e.preventDefault();
-            collapse(true);
-          }}
-          {...props}
-          {...merge(stylex.props(styles.searchInput), { className, style })}
-        />
-        <InputClear aria-label={clearLabel} data-fades="" {...stylex.props(styles.clear)}>
-          <Icon name="close" size={12} strokeWidth={3} />
-        </InputClear>
-        {!open && (
-          <ButtonPart
-            ref={opener}
-            aria-label={label}
-            aria-expanded={false}
-            {...stylex.props(expanding.opener)}
-            onClick={expand}
-          />
+      <div ref={dockRef} data-docked={docked ? '' : undefined} {...stylex.props(expanding.dock, docked && expanding.docked)}>
+        {docked && children !== undefined && (
+          <div {...stylex.props(expanding.results)}>{typeof children === 'function' ? children({ height: room }) : children}</div>
         )}
-      </InputGroup>
-      <span ref={close} {...stylex.props(expanding.close)}>
-        <ButtonPart
-          {...closeLook}
-          aria-label={closeLabel}
-          tabIndex={open ? undefined : -1}
-          onClick={() => {
-            collapse(true);
-          }}
-        >
-          <ButtonFace variant="circle">
-            <Icon name="close" />
-          </ButtonFace>
-        </ButtonPart>
-      </span>
+        <div ref={line} {...stylex.props(expanding.line)}>
+          <InputGroup
+            ref={pressable}
+            data-open={open ? '' : undefined}
+            {...stylex.props(glassHost, expanding.field, size === 'lg' && expanding.large)}
+            onPointerDownCapture={() => {
+              pressed.current = true;
+            }}
+            onFocus={() => {
+              field.current?.toggleAttribute('data-focus-ring', !pressed.current);
+              pressed.current = false;
+            }}
+            onBlur={() => {
+              field.current?.removeAttribute('data-focus-ring');
+            }}
+          >
+            <GlassLayer weight={open ? weight : 'regular'} flat={open && flat} />
+            <span {...stylex.props(expanding.glyph)}>
+              <Icon name="search" />
+            </span>
+            <InputPart
+              ref={input}
+              type="search"
+              aria-label={label}
+              placeholder={placeholder}
+              tabIndex={open ? undefined : -1}
+              aria-hidden={open ? undefined : true}
+              data-fades=""
+              controller={controller}
+              onKeyDown={(e) => {
+                onKeyDown?.(e);
+                if (e.key !== 'Escape' || e.defaultPrevented) return;
+                e.preventDefault();
+                collapse(true);
+              }}
+              {...props}
+              {...merge(stylex.props(styles.searchInput), { className, style })}
+            />
+            <InputClear aria-label={clearLabel} data-fades="" {...stylex.props(styles.clear)}>
+              <Icon name="close" size={12} strokeWidth={3} />
+            </InputClear>
+            {!open && (
+              <ButtonPart
+                ref={opener}
+                aria-label={label}
+                aria-expanded={false}
+                {...stylex.props(expanding.opener)}
+                onClick={expand}
+              />
+            )}
+          </InputGroup>
+          <span ref={close} {...stylex.props(expanding.close)}>
+            <ButtonPart
+              {...closeLook}
+              aria-label={closeLabel}
+              tabIndex={open ? undefined : -1}
+              onClick={() => {
+                collapse(true);
+              }}
+            >
+              <ButtonFace variant="circle">
+                <Icon name="close" />
+              </ButtonFace>
+            </ButtonPart>
+          </span>
+        </div>
+      </div>
     </div>
   );
 }
