@@ -1,6 +1,7 @@
 // Glisse (github.com/0kzh/glisse, MIT, Kelvin Zhang), vendored at 91ea5e9: the glass material and the press and
-// lens engine its controls are built from, which its package doesn't export. See LICENSE here. Unchanged but for
-// one unused local taken out of refraction.ts's bend(), which our stricter compiler settings reject.
+// lens engine its controls are built from, which its package doesn't export. See LICENSE here. Changed: one unused
+// local taken out of refraction.ts's bend() (our stricter compiler settings reject it); Chromium bends marked content
+// through backdrop-filter (refraction.ts); drawn.ts surveys and measures content less often (see CHANGELOG 0.2.2).
 import css from './styles.css?raw';
 import { insertStyles } from './internal/styles';
 

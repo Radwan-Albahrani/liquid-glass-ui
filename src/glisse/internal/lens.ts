@@ -1158,6 +1158,7 @@ export const over = (control: HTMLElement): string => {
  * or sends a form, finds only the real one.
  */
 const HOOKS = ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa"];
+export const UNDERSTUDY = "data-glisse-understudy";
 
 export function understudy(control: HTMLElement): HTMLElement {
   const copy = control.cloneNode(true) as HTMLElement;
@@ -1167,6 +1168,8 @@ export function understudy(control: HTMLElement): HTMLElement {
   }
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");
+  // what draws marked content (drawn.ts) leaves it out: it's unseen, and it changes every frame it rehearses
+  copy.setAttribute(UNDERSTUDY, "");
   copy.style.cssText += `;${over(control)}`;
   control.append(copy);
   return copy;

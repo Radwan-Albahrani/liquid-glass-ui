@@ -26,6 +26,7 @@ import {
   FieldLabel,
   Glass,
   Icon,
+  type IconName,
   Input,
   List,
   Menu,
@@ -108,6 +109,9 @@ const styles = stylex.create({
     userSelect: 'none',
   },
   narrow: { maxWidth: 420 },
+  strip: { minWidth: 0, contain: 'inline-size', overflowX: 'auto', paddingBlock: space.md },
+  face: { display: 'inline-flex', alignItems: 'center', gap: space.xs },
+  count: { fontSize: text.caption, color: colors.muted, fontVariantNumeric: 'tabular-nums' },
 });
 
 const stage = stylex.props(styles.stage(`url("${PHOTO}")`));
@@ -155,6 +159,36 @@ function SegmentedDemo() {
         <SegmentedControlItem value="board">Board</SegmentedControlItem>
       </SegmentedControl>
       <p {...stylex.props(styles.note)}>Tap a segment, use the arrow keys, or press the selected one and drag it.</p>
+    </div>
+  );
+}
+
+const VIEWS: [value: string, label: string, icon: IconName, count?: number][] = [
+  ['work', 'Work', 'home', 2],
+  ['inbox', 'Inbox', 'inbox', 14],
+  ['alerts', 'Alerts', 'bell'],
+  ['people', 'People', 'people', 3],
+  ['archive', 'Archive', 'archive'],
+  ['settings', 'Settings', 'gear'],
+];
+
+// tabs whose labels carry an icon and a count, in a row that scrolls sideways when it's wider than the page
+function ScrollingTabs() {
+  return (
+    <div {...stylex.props(styles.strip)}>
+      <Tabs defaultValue="work">
+        <TabsList aria-label="Views" data-test="scrolling" style={{ maxWidth: 'none' }}>
+          {VIEWS.map(([value, label, icon, count]) => (
+            <TabsTab key={value} value={value}>
+              <span {...stylex.props(styles.face)}>
+                <Icon name={icon} size={16} />
+                {label}
+                {count !== undefined && <span {...stylex.props(styles.count)}>{count}</span>}
+              </span>
+            </TabsTab>
+          ))}
+        </TabsList>
+      </Tabs>
     </div>
   );
 }
@@ -269,6 +303,7 @@ export const ENTRIES: Entry[] = [
           <TabsPanel value="alerts">Alert settings.</TabsPanel>
           <TabsPanel value="people">Who can approve.</TabsPanel>
         </Tabs>
+        <ScrollingTabs />
       </div>
     ),
   },

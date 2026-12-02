@@ -46,7 +46,8 @@ const styles = stylex.create({
     opacity: { default: 1, ':is([data-disabled])': 0.4 },
     cursor: { default: 'pointer', ':is([data-disabled])': 'default' },
   },
-  itemStretch: { minWidth: 0 },
+  // squeezed narrower than its labels, a row grows past its box (to scroll) rather than labels running together
+  itemStretch: { minWidth: 'max-content' },
 });
 
 export type SegmentedControlProps = Omit<ComponentProps<typeof Root>, 'children'> & {

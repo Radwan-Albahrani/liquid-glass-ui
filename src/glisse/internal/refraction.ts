@@ -816,9 +816,9 @@ const VAST = 80_000;
 
 /**
  * Bends what's behind the element. Content marked `data-glisse-backdrop`
- * behind it is bent in every browser: filtered with the glass's lens placed
- * where the glass stands, or in WebKit drawn bent by the glass. Over anything else, Chromium filters the live
- * backdrop with the same lens, and other browsers keep the frost and the lit
+ * behind it is bent in every browser: in WebKit drawn bent by the glass, elsewhere filtered with the glass's lens
+ * placed where the glass stands. Chromium instead filters the live backdrop with the same lens, over marked content
+ * (a picture or film aside) as over anything else, and other browsers keep the frost and the lit
  * rim. `selection` is the tab bar's lifted lens, whose own bend is below;
  * with `bendsBackdrop` false it only takes its rims, and bends its backdrop
  * itself.
@@ -911,10 +911,13 @@ export function useRefraction(ref: RefObject<HTMLElement | null>, selection = fa
             whole !== element,
           );
     // A dialog opened over another has that one behind it, not the page's picture.
-    const behind = () =>
-      bendsBackdrop && !flat(element) && !element.hasAttribute("data-within") && !element.closest("dialog[data-over]")
-        ? findBackdrop(element)
-        : null;
+    const behind = () => {
+      if (!bendsBackdrop || flat(element) || element.hasAttribute("data-within") || element.closest("dialog[data-over]")) return null;
+      const found = findBackdrop(element);
+      // Chromium bends its live backdrop at the glass's own size: filtering marked content instead redraws all of it
+      // each frame the glass moves over it, as a bar fixed over a scrolling page does.
+      return found && refractsBackdrop() && !drawsWhole(found) ? null : found;
+    };
     let source: HTMLElement | null = null;
     // Content it has left, which it may come to stand within again.
     let left: HTMLElement | null = null;

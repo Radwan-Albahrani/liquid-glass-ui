@@ -1,4 +1,4 @@
-import { boxUnits, lensField, shapeOf, tuning, type Lens, type LensOptions, type Shape } from "./lens";
+import { boxUnits, lensField, shapeOf, tuning, UNDERSTUDY, type Lens, type LensOptions, type Shape } from "./lens";
 import { finishOf } from "./optics";
 
 // WebKit (Safari, and every browser on iOS) can't filter a backdrop with a
@@ -490,28 +490,61 @@ function words(node: Text, style: CSSStyleDeclaration, pen: CanvasRenderingConte
   const descent = metrics.fontBoundingBoxDescent ?? metrics.actualBoundingBoxDescent;
   const upper = style.textTransform === "uppercase";
   const lower = style.textTransform === "lowercase";
-  let word: Word | null = null;
-  let right = 0;
-  let top = 0;
-  let at = 0;
-  for (const letter of node.data) {
-    range.setStart(node, at);
-    range.setEnd(node, (at += letter.length));
-    const box = range.getClientRects()[0];
-    // Space, shown or collapsed, ends a word; so does the next line.
-    if (!box || !box.width || !letter.trim()) {
-      word = null;
-      continue;
+  const cased = (text: string) => (upper ? text.toUpperCase() : lower ? text.toLowerCase() : text);
+  // The text sits in the middle of its line's box.
+  const start = (box: DOMRect, text = ""): Word => {
+    const baseline = box.top + (box.height - ascent - descent) / 2 + ascent;
+    const made = { text, x: box.left - origin.left, y: baseline - origin.top };
+    found.push(made);
+    return made;
+  };
+  const one = (from: number, to: number) => {
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    const boxes = range.getClientRects();
+    return boxes.length === 1 && boxes[0]!.width ? boxes[0]! : null;
+  };
+  // Letter by letter, between `from` and `to`.
+  const letters = (from: number, to: number) => {
+    let word: Word | null = null;
+    let right = 0;
+    let top = 0;
+    let at = from;
+    for (const letter of node.data.slice(from, to)) {
+      range.setStart(node, at);
+      range.setEnd(node, (at += letter.length));
+      const box = range.getClientRects()[0];
+      // Space, shown or collapsed, ends a word; so does the next line.
+      if (!box || !box.width || !letter.trim()) {
+        word = null;
+        continue;
+      }
+      if (word && (Math.abs(box.top - top) > box.height / 2 || box.left < right - 1)) word = null;
+      if (!word) {
+        word = start(box);
+        top = box.top;
+      }
+      word.text += cased(letter);
+      right = box.right;
     }
-    if (word && (Math.abs(box.top - top) > box.height / 2 || box.left < right - 1)) word = null;
-    if (!word) {
-      // The text sits in the middle of its line's box.
-      const baseline = box.top + (box.height - ascent - descent) / 2 + ascent;
-      found.push((word = { text: "", x: box.left - origin.left, y: baseline - origin.top }));
-      top = box.top;
-    }
-    word.text += upper ? letter.toUpperCase() : lower ? letter.toLowerCase() : letter;
-    right = box.right;
+  };
+  // Measured a line, then a word, at a time where the page spaces words as a canvas does: one letter at a time,
+  // a page's worth of text took longer than a frame to find.
+  const data = node.data;
+  const spaced = !/pre|break/.test(style.whiteSpace) && style.textAlign !== "justify" && !parseFloat(style.wordSpacing);
+  const first = data.search(/\S/);
+  const end = data.trimEnd().length;
+  const line = spaced && first >= 0 ? one(first, end) : null;
+  if (line) {
+    start(line, cased(data.slice(first, end).replace(/\s+/g, " ")));
+    return found;
+  }
+  for (const match of data.matchAll(/\S+/g)) {
+    const from = match.index;
+    const to = from + match[0].length;
+    const box = spaced ? one(from, to) : null;
+    if (box) start(box, cased(match[0]));
+    else letters(from, to);
   }
   return found;
 }
@@ -554,6 +587,12 @@ interface Scene {
   measured: number;
   from: DOMRect;
   boxes: DOMRect[];
+  /** The frame its pieces were last found in. */
+  surveyed: number;
+  /** The version, frame and content box the pieces' boxes were last measured at. */
+  boxesOf: number;
+  boxesAt: number;
+  boxesFrom: DOMRect;
   key: string;
   /** All of it, painted once into a texture of its own, if it's been. */
   whole: Whole | null;
@@ -584,6 +623,10 @@ function scene(source: HTMLElement): Scene {
     measured: -1,
     from: new DOMRect(),
     boxes: [],
+    surveyed: -Infinity,
+    boxesOf: -1,
+    boxesAt: 0,
+    boxesFrom: new DOMRect(),
     key: "",
     whole: null,
     stop() {},
@@ -592,8 +635,12 @@ function scene(source: HTMLElement): Scene {
     made.stale = true;
   };
   const observer = new MutationObserver((records) => {
-    // The lenses' own canvases aren't the content's.
-    if (records.some((record) => !(record.target instanceof Element) || !record.target.closest(".lg-drawn"))) mark();
+    // The lenses' own canvases aren't the content's, nor are the unseen copies controls rehearse on (see understudy).
+    const unseenCopy = (node: Node) => node instanceof Element && !!node.closest(`.lg-drawn, [${UNDERSTUDY}]`);
+    const ours = (record: MutationRecord) =>
+      unseenCopy(record.target) ||
+      (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(unseenCopy) && record.addedNodes.length + record.removedNodes.length > 0);
+    if (records.some((record) => !ours(record))) mark();
   });
   observer.observe(source, { subtree: true, childList: true, characterData: true, attributes: true });
   const resizes = new ResizeObserver(mark);
@@ -632,7 +679,7 @@ function survey(made: Scene, pen: CanvasRenderingContext2D): void {
   };
   const visit = (element: Element, alpha: number) => {
     const style = getComputedStyle(element);
-    if (style.display === "none" || element.classList.contains("lg-drawn")) return;
+    if (style.display === "none" || element.classList.contains("lg-drawn") || element.hasAttribute(UNDERSTUDY)) return;
     alpha *= parseFloat(style.opacity) || 0;
     if (alpha <= 0) return;
     const shown = style.visibility !== "hidden";
@@ -647,12 +694,48 @@ function survey(made: Scene, pen: CanvasRenderingContext2D): void {
   visit(made.source, 1);
 }
 
-// Each piece's box now, once a frame, however many lenses ask.
+// What an animation changes that leaves every box where it is.
+const STILL = /^(offset|computedOffset|easing|composite|opacity|color|visibility|background\w*|boxShadow|filter|outline\w*|fill|stroke|textDecoration\w*|caretColor)$/;
+const moving = new WeakMap<Animation, boolean>();
+
+// Whether an animation running in the content could move one of its pieces: one on a pseudo-element can't, as
+// none is a piece.
+function moves(animation: Animation): boolean {
+  let found = moving.get(animation);
+  if (found === undefined) {
+    const effect = animation.effect as KeyframeEffect | null;
+    found = !!effect && !effect.pseudoElement && effect.getKeyframes().some((frame) => Object.keys(frame).some((name) => !STILL.test(name)));
+    moving.set(animation, found);
+  }
+  return found && animation.playState === "running";
+}
+
+// How many frames boxes found unmoved are trusted, for what moves them and tells no one: a hover's restyle.
+const TRUSTED = 30;
+// The fewest frames between two surveys of content that keeps changing.
+const RESURVEY = 6;
+
+// Each piece's box now, once a frame, however many lenses ask. Unchanged, unresized and with nothing in it
+// animating its layout, the content's pieces stay where they were in it: only the content is measured again.
 function measure(made: Scene, frame: number, pen: CanvasRenderingContext2D): void {
   if (made.measured === frame) return;
   made.measured = frame;
-  if (made.stale) survey(made, pen);
+  // Changing every frame, as under a control's spring, it's found again a few times a second, not each frame.
+  if (made.stale && frame - made.surveyed >= RESURVEY) {
+    made.surveyed = frame;
+    survey(made, pen);
+  }
   const from = (made.from = made.source.getBoundingClientRect());
+  const still =
+    made.boxesOf === made.version &&
+    frame - made.boxesAt < TRUSTED &&
+    !made.pieces.some((piece) => piece.live) &&
+    !made.source.getAnimations({ subtree: true }).some(moves);
+  // the boxes stay as measured, where the content was then (boxesFrom): painting moves them with it
+  if (still) return;
+  made.boxesOf = made.version;
+  made.boxesAt = frame;
+  made.boxesFrom = from;
   let key = `${made.version}`;
   made.boxes = made.pieces.map((piece) => {
     const box = piece.element.getBoundingClientRect();
@@ -706,9 +789,13 @@ function paintInto(
     pen.beginPath();
     pen.rect(from.x, from.y, from.width, from.height);
     pen.clip();
+    // where the content has moved since its pieces were measured
+    const dx = from.x - made.boxesFrom.x;
+    const dy = from.y - made.boxesFrom.y;
+    pen.translate(dx, dy);
     made.pieces.forEach((piece, i) => {
       const box = made.boxes[i]!;
-      if (near && (box.right < near.left || box.left > near.right || box.bottom < near.top || box.top > near.bottom)) return;
+      if (near && (box.right + dx < near.left || box.left + dx > near.right || box.bottom + dy < near.top || box.top + dy > near.bottom)) return;
       pen.globalAlpha = piece.alpha;
       piece.paint(pen, box);
     });

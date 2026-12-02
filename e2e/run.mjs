@@ -68,6 +68,50 @@ for (const [name, engine] of [
     await check(page, `${name} ${width}px glass, intrinsic width`, 'full');
     await page.close();
   }
+  // tabs whose labels carry an icon and a count, in a row that scrolls sideways: the thumb on the selected tab, and
+  // each tab's label centred in it, at rest, on another tab and after a late font swaps in wider letters
+  for (const width of [393, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
+    await page.goto(`${base}/harness.html?c=tabs`);
+    const tabs = page.locator('[data-test="scrolling"] [role="tab"]');
+    await tabs.first().waitFor();
+    const centred = async (label) => {
+      await page.waitForTimeout(900);
+      const m = await page.evaluate(() => {
+        const bar = document.querySelector('[data-test="scrolling"]');
+        const inset = parseFloat(getComputedStyle(bar).getPropertyValue('--lg-thumb-inset')) || 0;
+        const box = (el) => el.getBoundingClientRect();
+        const pill = box(bar.querySelector('[data-liquid-pill]'));
+        const on = box(bar.querySelector('[role="tab"][data-selected]'));
+        const thumb = Math.max(
+          Math.abs(pill.x - on.x - inset),
+          Math.abs(pill.y - on.y - inset),
+          Math.abs(pill.width - on.width + 2 * inset),
+          Math.abs(pill.height - on.height + 2 * inset),
+        );
+        // the label's box (icon, text, count) against its tab's middle
+        const labels = [...bar.querySelectorAll('[role="tab"]')].map((tab) => {
+          const range = document.createRange();
+          range.selectNodeContents(tab.querySelector('.lg-tab-face'));
+          const r = range.getBoundingClientRect();
+          const t = box(tab);
+          return Math.max(Math.abs(r.x + r.width / 2 - (t.x + t.width / 2)), Math.abs(r.y + r.height / 2 - (t.y + t.height / 2)));
+        });
+        return { thumb, label: Math.max(...labels) };
+      });
+      const ok = m.thumb <= 1 && m.label <= 1;
+      if (!ok) failures++;
+      console.log(
+        `${ok ? 'ok  ' : 'FAIL'} ${name} ${width}px scrolling tabs ${label}: thumb off by ${m.thumb.toFixed(3)}px, label by ${m.label.toFixed(3)}px`,
+      );
+    };
+    await centred('at rest');
+    await tabs.nth(3).click();
+    await centred('on the fourth tab');
+    await page.addStyleTag({ content: '[data-test="scrolling"] { font-family: Georgia, serif; letter-spacing: 0.04em; }' });
+    await centred('after a late font');
+    await page.close();
+  }
   // under reduced motion the pill jumps: it is already in place on the next frame
   const still = await browser.newPage({ viewport: { width: 393, height: 900 }, reducedMotion: 'reduce' });
   await still.goto(`${base}/harness.html?c=segmented`);

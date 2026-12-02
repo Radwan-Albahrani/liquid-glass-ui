@@ -658,6 +658,17 @@
   text-box: trim-both cap alphabetic;
 }
 
+/* A label with elements in it (an icon, a count) is centred by their boxes:
+   its line's baseline would be the first element's, and an icon's is its
+   bottom edge, so trimmed to the capitals the label rode high. A space
+   beside its text is kept, as it would be in a line. */
+.lg-tab-text:has(> *) {
+  display: flex;
+  align-items: center;
+  white-space: pre;
+  text-box: normal;
+}
+
 /* Tabs with icons, as in an iOS tab bar: each icon over a small label, the
    others in full colour and the selected one in --lg-tab-selected. */
 .lg-tab-bar[data-icons] {

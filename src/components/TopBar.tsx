@@ -339,6 +339,9 @@ export function TopBar({
   const named = useRef<boolean | null>(null);
   const place = (top: number) => {
     const big = largeTitle?.current;
+    // read before the writes below, which would have it laid out again within the frame
+    const foot = big?.getBoundingClientRect().bottom ?? 0;
+    const under = header.current?.offsetHeight ?? 0;
     if (big) {
       const p = Math.min(1, Math.max(0, top / big.offsetHeight));
       const pull = Math.min(0.06, Math.max(0, -top / 600));
@@ -346,7 +349,7 @@ export function TopBar({
       big.style.setProperty('opacity', String(1 - smooth(0.3, 0.8, p)));
     }
     // named once the large title's foot has gone up under the bar; with none, always
-    const now = !big || big.getBoundingClientRect().bottom < (header.current?.offsetHeight ?? 0);
+    const now = !big || foot < under;
     if (now !== named.current && small.current) {
       named.current = now;
       small.current.toggleAttribute('data-named', now);

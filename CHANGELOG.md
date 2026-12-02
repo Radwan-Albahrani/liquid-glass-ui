@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.2] - 2026-12-02
+
+### Changed
+
+- Faster glass, same look. In Chromium, glass over content marked `data-glisse-backdrop` (a page under a fixed bar) bends its live backdrop at its own size, as it does over anything else, instead of putting an SVG filter on the whole marked content: that filter was drawn again over the whole page each frame the glass moved over it, so a page scrolling under a bar or a sidebar ran at 6–12 fps on a desktop GPU (55–60 now), and a menu or sheet opening over it at 7–10 (48–59). Glass larger than 80,000 px² frosts there without bending, as it already did over unmarked content. A picture or film marked as the backdrop is still bent as before.
+- In WebKit (and anything with Safari's user agent), where glass draws its bent rim from a painting of the marked content: text is placed a line, or a word, at a time instead of a letter at a time (one `getClientRects` per line, not per letter); the pieces' boxes are measured again only when the content changes, resizes or animates its layout (and every half second for a restyle that tells no one), not every frame; content changing every frame (a control's spring) is surveyed a few times a second; and the hidden copies controls rehearse their first press on no longer mark the content changed, which had it surveyed and painted again on every frame of every rehearsal. On a 4× slowed phone the companion page of the example hub spent ~470ms of each second idle in this; now ~95.
+- `TopBar` reads the large title's place before restyling it, so a scroll frame lays the page out once.
+
+- A tab or segment whose label held elements (an icon, a count) drew it about 4px high: the label is trimmed to its capitals and baseline, and the line's baseline was the first element's, an icon's bottom edge. Such a label is now centred by its boxes. `e2e/run.mjs` checks tabs with icons and counts in a row that scrolls sideways, before and after a late font: the thumb on the selected tab and every label centred within 1px.
+
 ## [0.2.1] - 2026-12-02
 
 ### Added
@@ -58,6 +68,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.2
 [0.2.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.1.0
