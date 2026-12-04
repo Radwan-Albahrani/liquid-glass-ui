@@ -217,33 +217,31 @@ function rimPicture(shape: Shape, shine: number, edge: Colour | null, density: n
 const PAST = 3;
 const BETWEEN = 2;
 
-// The rim of glass on its way from one size to another: the corners of a
-// small tile, with its straight sides stretched between them. The rim is the
-// same all along a straight side, so this is the rim it would have drawn
-// whole, without drawing a picture the size of the glass for a size it has
-// for one frame.
-function slicedRim(given: Shape, shine: number, edge: Colour | null, density: number): string | undefined {
-  // In whole px: a glass morphing would otherwise draw a new tile each frame, none of them met again.
-  const shape = { ...given, width: Math.round(given.width), height: Math.round(given.height), radius: Math.round(given.radius) };
+// The rim of glass: the corners of a small tile, with its straight sides
+// stretched between them. The rim is the same all along a straight side, so
+// this is the rim it would have drawn whole, without drawing and encoding a
+// picture the size of the glass, which on a phone held up a sheet's opening
+// by a third of a second. Glass with the same corners shares the tile, at any size.
+function slicedRim(shape: Shape, shine: number, edge: Colour | null, density: number): string | undefined {
   const corner = clamp(shape.radius, 0, Math.min(shape.width, shape.height) / 2);
-  const past = edge ? PAST : GLOW_REACH;
-  const most = 2 * (corner + past) + BETWEEN;
+  // In whole px, so the pieces meet on whole pixels.
+  const end = Math.ceil(corner + (edge ? PAST : GLOW_REACH));
+  const most = 2 * end + BETWEEN;
   const wide = shape.width > most;
   const tall = shape.height > most;
   if (!wide && !tall) return rimPicture(shape, shine, edge, density);
-  const tile = { ...shape, width: wide ? Math.ceil(most) : shape.width, height: tall ? Math.ceil(most) : shape.height, radius: corner };
+  const tile = { ...shape, width: wide ? most : shape.width, height: tall ? most : shape.height, radius: corner };
   const picture = rimPicture(tile, shine, edge, density);
   if (!picture) return;
   // Along each axis: where each piece lies on the glass and its length, and where it starts on the tile and its length there.
-  const along = (size: number, tiled: number, stretched: boolean): [at: number, length: number, from: number, of: number][] => {
-    const end = stretched ? (tiled - BETWEEN) / 2 : size / 2;
-    const pieces: [number, number, number, number][] = [
-      [0, end, 0, end],
-      [size - end, end, tiled - end, end],
-    ];
-    if (stretched) pieces.push([end, size - 2 * end, end, BETWEEN]);
-    return pieces;
-  };
+  const along = (size: number, tiled: number, stretched: boolean): [at: number, length: number, from: number, of: number][] =>
+    stretched
+      ? [
+          [0, end, 0, end],
+          [end, size - 2 * end, end, BETWEEN],
+          [size - end, end, tiled - end, end],
+        ]
+      : [[0, size, 0, tiled]];
   let pieces = "";
   for (const [x, width, fromX, ofX] of along(shape.width, tile.width, wide)) {
     for (const [y, height, fromY, ofY] of along(shape.height, tile.height, tall)) {
@@ -302,7 +300,9 @@ function paintRim(element: HTMLElement, moving = false, kept = false): void {
   const edge = style.getPropertyValue("--lg-rim-lit").trim() === "along" ? null : parseColour(palette, style.getPropertyValue("--lg-edge").trim() || "transparent");
   // A rim on its way from one size to another, drawn anew each frame, is drawn at 2x at most: it is gone by the next.
   const density = Math.min(devicePixelRatio || 1, moving ? 2 : 3);
-  const url = (moving ? slicedRim : rimPicture)(shape, shine, edge, density);
+  // In whole px while moving: a glass morphing would otherwise draw a new tile each frame, none of them met again.
+  const sized = moving ? { ...shape, width: Math.round(shape.width), height: Math.round(shape.height), radius: Math.round(shape.radius) } : shape;
+  const url = slicedRim(sized, shine, edge, density);
   if (!url) return;
   if (kept && element.hasAttribute("data-rim") && !refractsBackdrop()) return swapRim(element, url);
   awaited.delete(element);

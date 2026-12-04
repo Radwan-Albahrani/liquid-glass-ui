@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.6] - 2026-12-04
+
+### Changed
+
+- A sheet, dialog or popup opens without first drawing its rim light. Glass at rest drew its rim as one picture the size of the glass and encoded it as a PNG, on the tap that opened it, for every new size; it now draws the rim from a small tile of its corners with the straight sides stretched between them, as glass changing size already did. Glass with the same corners shares the tile at any size, and the rim looks the same: screenshots of the demo, the sheet and the glass harness at 390 and 1440 px, light and dark, in Chromium and WebKit differ by at most 2 of 255 per channel outside run-to-run noise.
+- Measured on the production build, the demo's Review sheet, Chromium at 390 px and 3x with a 4× slowed CPU, its first opening, before → after (median of five): the press to the sheet's first frame 272 → 135 ms, its longest task 265 → 131 ms, the rim's own work 142 → 18 ms; as iPhone Safari (Glisse's WebKit paths) 293 → 144 ms to the first frame.
+
 ## [0.2.5] - 2026-12-02
 
 ### Added
@@ -113,6 +120,9 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.6]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.6
+[0.2.5]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.5
+[0.2.4]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.4
 [0.2.3]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.3
 [0.2.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.2
 [0.2.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.1
