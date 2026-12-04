@@ -106,7 +106,27 @@ for (const [run, engine, options] of runs) {
           setTimeout(() => done(window.__frames - was), 300);
         }),
     );
-    await page.waitForTimeout(500);
+    // the frames it woke for end four frames on, which in software-drawn WebKit can take past a second, and controls
+    // the scroll brought near ready their first press: waited out, as at the start, then until a second has no frame
+    await page.waitForTimeout(1500);
+    await page.waitForFunction(
+      () => !document.querySelector('[data-glisse-understudy]') && performance.now() - window.__readied > 1500,
+      null,
+      { timeout: 60000, polling: 250 },
+    );
+    await page.evaluate(
+      () =>
+        new Promise((done) => {
+          const deadline = performance.now() + 10000;
+          let was = window.__frames;
+          const look = () => {
+            if (window.__frames === was || performance.now() > deadline) return done();
+            was = window.__frames;
+            setTimeout(look, 1000);
+          };
+          setTimeout(look, 500);
+        }),
+    );
     const again = await rest();
     check(again.raf <= RAF && again.busy <= BUSY, `${run} ${label}: idle after a scroll (${woke} frames awake)`, again);
     await context.close();

@@ -464,8 +464,21 @@ export const refractsBackdrop = (): boolean => /Chrom(?:e|ium)\//.test(navigator
 
 const MARK = "data-glisse-backdrop";
 
-// What's seen of each content, measured once for all the glass asked in a frame.
+// What's seen of each content, measured once for all the glass asked in a frame or told of a change.
 let boxes: Map<HTMLElement, DOMRect> | null = null;
+// The marked content on the page, in its order, read once for all the same glass.
+let markedNow: HTMLElement[] | null = null;
+
+// Runs `asking` with the marked content, and what's seen of it, read once for every glass it asks.
+function atOnce(asking: () => void): void {
+  if (boxes) return asking();
+  boxes = new Map();
+  try {
+    asking();
+  } finally {
+    boxes = markedNow = null;
+  }
+}
 
 // A text's parts between whatever `at` matches outside any brackets.
 function parts(text: string, at: RegExp): string[] {
@@ -625,11 +638,23 @@ export function findBackdrop(element: HTMLElement): HTMLElement | null {
   const behind = (candidate: HTMLElement) =>
     !candidate.contains(element) && !element.contains(candidate) && !(candidate instanceof SVGElement && candidate.ownerSVGElement) && standsWithin(box, candidate);
   // As far as the body: what's shown over the page from there, as a context menu's card, has the page's content behind it.
-  for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
-    const found = [...node.querySelectorAll<HTMLElement>(`[${MARK}]`)].find(behind);
-    if (found) return found;
+  const ancestors = new Map<Element, number>();
+  let step = 0;
+  for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) ancestors.set(node, step++);
+  // Glass in a shadow root has only what's in there around it.
+  const root = element.getRootNode();
+  const page = root === document;
+  const all = (page && markedNow) || [...(root as ParentNode).querySelectorAll<HTMLElement>(`[${MARK}]`)];
+  if (page && boxes) markedNow = all;
+  // Content inside the closest of those first, and in the page's order within one: the first behind it is the one.
+  const inside: [number, HTMLElement][] = [];
+  for (const candidate of all) {
+    let up = candidate.parentElement;
+    while (up && !ancestors.has(up)) up = up.parentElement;
+    if (up) inside.push([ancestors.get(up)!, candidate]);
   }
-  return null;
+  inside.sort((a, b) => a[0] - b[0]);
+  return inside.find(([, candidate]) => behind(candidate))?.[1] ?? null;
 }
 
 // Content can scroll out from under glass that stays, a bar fixed over a
@@ -640,9 +665,9 @@ const standing = new Set<() => void>();
 let stopAsking: (() => void) | undefined;
 
 function ask(): void {
-  boxes = new Map();
-  for (const still of [...standing]) still();
-  boxes = null;
+  atOnce(() => {
+    for (const still of [...standing]) still();
+  });
 }
 
 function onMoved(still: () => void, glass: HTMLElement): () => void {
@@ -681,9 +706,10 @@ const sizeOf = (content: HTMLElement) => {
   return `${width} ${height}`;
 };
 
-const tell = (resized: boolean) => {
-  for (const find of [...finders]) find(resized);
-};
+const tell = (resized: boolean) =>
+  atOnce(() => {
+    for (const find of [...finders]) find(resized);
+  });
 
 function watchSizes(): void {
   for (const content of [...sized.keys()]) {

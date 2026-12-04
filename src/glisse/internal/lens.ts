@@ -1176,6 +1176,8 @@ export const over = (control: HTMLElement): string => {
  * or sends a form, finds only the real one.
  */
 const HOOKS = ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa"];
+// Emptied rather than taken off: styles that ask only whether there is one, as a toolbar button's, still lay the copy out as the control.
+const NAMES = ["aria-label", "aria-labelledby", "aria-describedby", "title"];
 export const UNDERSTUDY = "data-glisse-understudy";
 
 export function understudy(control: HTMLElement): HTMLElement {
@@ -1183,6 +1185,7 @@ export function understudy(control: HTMLElement): HTMLElement {
   // Nothing a page, or a test of it, finds the control by is left on its copy.
   for (const named of [copy, ...copy.querySelectorAll("*")]) {
     for (const name of ["id", "role", "name", ...HOOKS]) named.removeAttribute(name);
+    for (const name of NAMES) if (named.hasAttribute(name)) named.setAttribute(name, "");
   }
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");

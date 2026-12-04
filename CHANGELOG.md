@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.8] - 2026-12-05
+
+### Changed
+
+- Glass and controls told that marked content changed (came, went, or grew) find the content behind them from one read of the page's marks, and what's seen of each mark is measured once for all of them, as glass asked each frame already was: before, each control searched under every element around it, up to the body. The same content is found for every control: compared old against new over every element of the catalogue, the demo and five harness pages, at three scroll positions, in Chromium (desktop and as an iPhone) and WebKit, 12,341 lookups, no difference.
+- Measured with 116 controls each told of one backdrop change, Chromium with a 4× slowed CPU, median of five: 55 → 4.5 ms on the catalogue, 100 → 4.4 ms with 1,000 cards added; WebKit 29 → 1 ms and 37 → 1 ms. Scrolling the catalogue while it grows eight times (1440 px, 4×, median of three), script time in the lookups 266 → 36 ms and in all script 492 → 275 ms. Screenshots of the catalogue at 390 and 1440 px, light and dark, and of a held press, are byte-identical.
+
+### Fixed
+
+- The hidden copy a control's first press is drawn on ahead (Glisse's rehearsal) keeps no `aria-label`, `aria-labelledby`, `aria-describedby` or `title` values, on it or inside it: a page or a test that looked a control up by its label, as `[aria-label="Sections"]`, could find two while a copy was there. They're emptied rather than taken off, so styles that ask only whether there is a label lay the copy out as the control.
+- `e2e/idle.mjs` waits, after its scroll, for controls brought near to ready their first press and for the page's frames to stop, before it measures the page at rest: in software-drawn WebKit those last frames could run into the measurement.
+
 ## [0.2.7] - 2026-12-04
 
 ### Changed
@@ -129,6 +141,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.8]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.8
 [0.2.7]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.7
 [0.2.6]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.6
 [0.2.5]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.5

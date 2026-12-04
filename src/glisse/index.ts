@@ -3,7 +3,8 @@
 // local taken out of refraction.ts's bend() (our stricter compiler settings reject it); Chromium bends marked content
 // through backdrop-filter (refraction.ts); drawn.ts surveys and measures content less often (see CHANGELOG 0.2.2);
 // rehearsals wait for a control near the screen and a page not scrolled, step on spare frames, and aren't redone
-// for a backdrop that only grew (0.2.7).
+// for a backdrop that only grew (0.2.7); findBackdrop reads the page's marks once for all glass told of a change, and
+// a rehearsal's copy has its labels and title emptied (0.2.8).
 import css from './styles.css?raw';
 import { insertStyles } from './internal/styles';
 
