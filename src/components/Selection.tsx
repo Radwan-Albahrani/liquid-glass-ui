@@ -12,6 +12,7 @@ import {
   createLens,
   createSpring,
   held,
+  idleFrame,
   kindOf,
   quiet,
   refractSelection,
@@ -459,15 +460,15 @@ const STEPS = 20;
 /**
  * Draws a bar's first lift ahead of its first press, where it can't be seen: a browser readies what it draws a lift
  * with on first drawing it, and a press would wait while it did. While the page is idle, a copy of the bar, all but
- * transparent and out of reach, lifts its selection once, a step a frame, and is gone.
+ * transparent and out of reach, lifts its selection once, a step each frame the page can spare, and is gone.
  */
 function rehearse(bar: HTMLElement, options: LensOptions, bendsBackdrop: boolean, selected: () => number): () => void {
   let copy: HTMLElement | null = null;
   let instance: Controller | null = null;
   let unfit: (() => void) | null = null;
-  let frame = 0;
+  let stopFrame: (() => void) | null = null;
   const end = () => {
-    cancelAnimationFrame(frame);
+    stopFrame?.();
     unfit?.();
     instance?.destroy();
     copy?.remove();
@@ -490,14 +491,14 @@ function rehearse(bar: HTMLElement, options: LensOptions, bendsBackdrop: boolean
     const held = attach(parts, options, bendsBackdrop, false);
     instance = held;
     let step = 0;
-    frame = requestAnimationFrame(function next() {
+    stopFrame = idleFrame(function next() {
       if (step === STEPS) {
         end();
         done(true);
         return;
       }
       held.hold(++step / STEPS);
-      frame = requestAnimationFrame(next);
+      stopFrame = idleFrame(next);
     });
   };
   return rehearsing(run, end, () => kindOf(bar, bar.querySelector('.lg-tab-lens') ?? bar), bar);

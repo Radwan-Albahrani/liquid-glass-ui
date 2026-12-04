@@ -58,6 +58,13 @@ const counting = () => {
       window.__frames++;
       callback(t);
     });
+  // when a first press or lift was last drawn ahead on a copy (Glisse's understudy)
+  window.__readied = 0;
+  const readying = (nodes) => [...nodes].some((node) => node.nodeType === 1 && node.hasAttribute('data-glisse-understudy'));
+  new MutationObserver((records) => {
+    if (records.some((record) => readying(record.addedNodes) || readying(record.removedNodes)))
+      window.__readied = performance.now();
+  }).observe(document, { childList: true, subtree: true });
 };
 
 for (const [run, engine, options] of runs) {
@@ -69,8 +76,13 @@ for (const [run, engine, options] of runs) {
     const cdp = engine === chromium ? await context.newCDPSession(page) : null;
     await cdp?.send('Performance.enable');
     await page.goto(base + path, { waitUntil: 'load' });
-    // past the first presses and lifts the page readies while idle
+    // past the first presses and lifts the page readies while idle: software-drawn WebKit takes seconds over each
     await page.waitForTimeout(6000);
+    await page.waitForFunction(
+      () => !document.querySelector('[data-glisse-understudy]') && performance.now() - window.__readied > 1500,
+      null,
+      { timeout: 60000, polling: 250 },
+    );
     if (cdp && options === phone) await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     const busy = async () =>
       cdp ? (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value * 1000 : 0;

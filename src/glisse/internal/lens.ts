@@ -1018,7 +1018,25 @@ export function whenIdle(callback: () => void): () => void {
   return () => clearTimeout(handle);
 }
 
-// When the page was last pressed, dragged or typed at, and whether a press is still down.
+/**
+ * The next frame after the page next has a moment to spare, for a rehearsal's
+ * steps to take only frames a busy page can spare; where a browser can't tell
+ * when that is, just the next frame. The function returned calls it off.
+ */
+export function idleFrame(callback: () => void): () => void {
+  let frame = 0;
+  if (!("requestIdleCallback" in window)) {
+    frame = requestAnimationFrame(() => callback());
+    return () => cancelAnimationFrame(frame);
+  }
+  const handle = requestIdleCallback(() => (frame = requestAnimationFrame(() => callback())), { timeout: 500 });
+  return () => {
+    cancelIdleCallback(handle);
+    cancelAnimationFrame(frame);
+  };
+}
+
+// When the page was last pressed, dragged, typed at or scrolled, and whether a press is still down.
 let touched = -Infinity;
 let held = false;
 let listening = false;
@@ -1031,7 +1049,7 @@ const listen = () => {
   if (listening) return;
   listening = true;
   const options = { capture: true, passive: true };
-  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, touch, options);
+  for (const type of ["pointerdown", "pointerup", "keydown", "scroll"]) window.addEventListener(type, touch, options);
   window.addEventListener(
     "pointerdown",
     () => {

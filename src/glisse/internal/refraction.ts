@@ -664,7 +664,7 @@ function onMoved(still: () => void, glass: HTMLElement): () => void {
 // or what's there. And changing size, which may bring it under glass
 // that had none of it: told once it has stopped, as a page being resized
 // changes the size of all of it on every frame.
-const finders = new Set<() => void>();
+const finders = new Set<(resized: boolean) => void>();
 let watcher: MutationObserver | undefined;
 let sizes: ResizeObserver | undefined;
 const sized = new Map<HTMLElement, string>();
@@ -681,8 +681,8 @@ const sizeOf = (content: HTMLElement) => {
   return `${width} ${height}`;
 };
 
-const tell = () => {
-  for (const find of [...finders]) find();
+const tell = (resized: boolean) => {
+  for (const find of [...finders]) find(resized);
 };
 
 function watchSizes(): void {
@@ -698,7 +698,8 @@ function watchSizes(): void {
   }
 }
 
-export function onBackdropChange(found: () => void): () => void {
+/** `found` is told whether marked content only changed size, or came, went, or was marked or turned flat. */
+export function onBackdropChange(found: (resized: boolean) => void): () => void {
   if (!watcher) {
     watcher = new MutationObserver((records) => {
       if (finding || !records.some((record) => record.type === "attributes" || marked(record.addedNodes) || marked(record.removedNodes)))
@@ -706,7 +707,7 @@ export function onBackdropChange(found: () => void): () => void {
       finding = requestAnimationFrame(() => {
         finding = 0;
         watchSizes();
-        tell();
+        tell(false);
       });
     });
     watcher.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [MARK, REFRACTION] });
@@ -720,7 +721,7 @@ export function onBackdropChange(found: () => void): () => void {
       }
       if (!changed) return;
       clearTimeout(settling);
-      settling = setTimeout(tell, STILL);
+      settling = setTimeout(tell, STILL, true);
     });
     watchSizes();
   }
@@ -1241,7 +1242,8 @@ let marking = 0;
 /**
  * The kind of control `control` is to rehearse as: those of one class and
  * theme, with a lens as tall as `lens`, scaled alike by the page, over the
- * same marked backdrop, are drawn alike.
+ * same marked backdrop, bending it or flat, are drawn alike. What that
+ * backdrop holds, and its size, don't change how they're drawn.
  */
 export function kindOf(control: HTMLElement, lens: Element = control): string {
   const behind = findBackdrop(control);
@@ -1259,6 +1261,7 @@ export function kindOf(control: HTMLElement, lens: Element = control): string {
     scaled(box.width, control.offsetWidth),
     scaled(box.height, control.offsetHeight),
     behind ? marks.get(behind) : 0,
+    flat(control) ? "flat" : "",
   ].join("|");
 }
 
@@ -1271,8 +1274,10 @@ export type Rehearsal = (() => void) & { retry(): void };
  * backdrop, the page's theme, or a hidden page being shown. `run` calls its
  * argument when it's done, with whether it drew anything; `end` calls off one
  * under way, and is also called when none is: it must do nothing then. It's
- * left out while another control of the same `kind` has rehearsed. Given the
- * `control`, one that wasn't laid out then is tried again once it is.
+ * left out while another control of the same `kind` has rehearsed, and a
+ * backdrop that changes without changing its `kind` isn't rehearsed over.
+ * Given the `control`, it waits until that's within a screen of being seen,
+ * and one that wasn't laid out then is tried again once it is.
  */
 export function rehearsing(
   run: (done: (drew?: boolean) => void) => void,
@@ -1287,6 +1292,11 @@ export function rehearsing(
   let settling = false;
   let stood: string | null = null;
   let running = false;
+  // The kind the rehearsal under way is drawing.
+  let ran: string | null = null;
+  // Out of reach of being seen, it rehearses once it comes near; `due` once its turn came while it was far.
+  let near = !control || typeof IntersectionObserver === "undefined";
+  let due = false;
   const stand = (of: string) => {
     stood = of;
     rehearsed.set(of, (rehearsed.get(of) ?? 0) + 1);
@@ -1307,8 +1317,10 @@ export function rehearsing(
         return pass(go);
       }
       running = true;
+      ran = of;
       run((drew) => {
         running = false;
+        ran = null;
         if (drew) stand(of);
         pass(go);
       });
@@ -1316,11 +1328,14 @@ export function rehearsing(
   };
   const queue = () => {
     settling = false;
+    due = !near;
+    if (due) return;
     if (turn) line.push(go);
     else go();
   };
   const off = () => {
     running = false;
+    ran = null;
     clearTimeout(wait);
     cancel();
     end();
@@ -1346,7 +1361,17 @@ export function rehearsing(
     off();
     queue();
   };
-  const stops = [onBackdropChange(again), onThemeChange(again), onPress(pressed)];
+  // A backdrop grown or changed leaves a control still of the kind it rehearsed as rehearsed; one yet to run reads its kind then.
+  const changedBehind = (resized: boolean) => {
+    const was = running ? ran : stood;
+    if (was !== null) {
+      if (kind() !== was) again();
+      return;
+    }
+    if (resized && (settling || due || turn === go || line.includes(go))) return;
+    again();
+  };
+  const stops = [onBackdropChange(changedBehind), onThemeChange(again), onPress(pressed)];
   queue();
   let stopped = false;
   const stop = () => {
@@ -1371,6 +1396,17 @@ export function rehearsing(
     });
     laid.observe(control);
     stops.push(() => laid.disconnect());
+  }
+  if (control && typeof IntersectionObserver !== "undefined") {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        near = entries[entries.length - 1]!.isIntersecting;
+        if (near && due) queue();
+      },
+      { rootMargin: "100% 0px" },
+    );
+    seen.observe(control);
+    stops.push(() => seen.disconnect());
   }
   return Object.assign(stop, { retry });
 }

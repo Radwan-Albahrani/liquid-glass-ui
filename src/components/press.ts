@@ -2,7 +2,7 @@
 // few points (15 under a finger, 6 under a mouse), stretches and follows a drag on a rubber band, lights up under
 // the pointer and bounces back past its size on release. Here it runs on any element through a callback ref, and
 // lights the glass layer inside the element, where Glisse's controls are their own glass.
-import { createSpring, kindOf, quiet, rehearsing, understudy, unseen } from '../glisse';
+import { createSpring, idleFrame, kindOf, quiet, rehearsing, understudy, unseen } from '../glisse';
 
 interface Feel {
   /** How many pixels the longer side grows while pressed. */
@@ -165,11 +165,11 @@ export function attachPress(el: HTMLElement): () => void {
 
   // a first press is drawn ahead on a hidden copy, where the browser readies what a press is drawn with
   let copy: HTMLElement | null = null;
-  let frame = 0;
+  let stopFrame: (() => void) | null = null;
   // the copy is laid over the control by absolute position, so an unpositioned control holds it while it's there
   let placed = false;
   const call = () => {
-    cancelAnimationFrame(frame);
+    stopFrame?.();
     copy?.remove();
     copy = null;
     if (placed) el.style.removeProperty('position');
@@ -190,7 +190,7 @@ export function attachPress(el: HTMLElement): () => void {
       copy.style.setProperty('--lg-x', '50%');
       copy.style.setProperty('--lg-y', '50%');
       let step = 0;
-      frame = requestAnimationFrame(function next() {
+      stopFrame = idleFrame(function next() {
         if (!copy) return;
         if (step === STEPS) {
           call();
@@ -203,7 +203,7 @@ export function attachPress(el: HTMLElement): () => void {
         const stretch = 1 + (3 / Math.max(height, 1)) * pull;
         copy.style.scale = `${grown * stretch} ${grown / stretch}`;
         copy.style.translate = `${4.5 * pull}px 0px`;
-        frame = requestAnimationFrame(next);
+        stopFrame = idleFrame(next);
       });
     },
     call,

@@ -8,6 +8,7 @@ import {
   createSpring,
   drawsGlass,
   held,
+  idleFrame,
   kindOf,
   liftAhead,
   quiet,
@@ -57,9 +58,9 @@ const isOff = (el: Element) => el.matches(':disabled, [data-disabled], [data-rea
 function rehearse(el: HTMLElement, busy: () => boolean): Rehearsal {
   let copy: HTMLElement | null = null;
   let lens: ReturnType<typeof createLens> | null = null;
-  let frame = 0;
+  let stopFrame: (() => void) | null = null;
   const end = () => {
-    cancelAnimationFrame(frame);
+    stopFrame?.();
     lens?.destroy();
     copy?.remove();
     lens = copy = null;
@@ -76,7 +77,7 @@ function rehearse(el: HTMLElement, busy: () => boolean): Rehearsal {
     const drawn = createLens(thumb, inset, LENS, bed);
     lens = drawn;
     let step = 0;
-    frame = requestAnimationFrame(function next() {
+    stopFrame = idleFrame(function next() {
       if (step === STEPS) {
         end();
         done(true);
@@ -88,7 +89,7 @@ function rehearse(el: HTMLElement, busy: () => boolean): Rehearsal {
       shown.style.setProperty('--lg-lift', String(amount));
       drawn.setActive(true);
       drawn.update();
-      frame = requestAnimationFrame(next);
+      stopFrame = idleFrame(next);
     });
   };
   return rehearsing(run, end, () => kindOf(el, el.querySelector('.lg-switch-thumb') ?? el), el);

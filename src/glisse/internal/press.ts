@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react";
 
-import { quiet, understudy, unseen } from "./lens";
+import { idleFrame, quiet, understudy, unseen } from "./lens";
 import { kindOf, rehearsing } from "./refraction";
 import { createSpring } from "./spring";
 
@@ -168,9 +168,9 @@ export function usePress(ref: RefObject<HTMLElement | null>, active = true): voi
     // segments.tsx): lit and grown as a press would have it, where it can't
     // be seen.
     let copy: HTMLElement | null = null;
-    let frame = 0;
+    let stopFrame: (() => void) | null = null;
     const call = () => {
-      cancelAnimationFrame(frame);
+      stopFrame?.();
       copy?.remove();
       copy = null;
     };
@@ -184,7 +184,7 @@ export function usePress(ref: RefObject<HTMLElement | null>, active = true): voi
         copy.style.setProperty("--lg-x", "50%");
         copy.style.setProperty("--lg-y", "50%");
         let step = 0;
-        frame = requestAnimationFrame(function next() {
+        stopFrame = idleFrame(function next() {
           if (!copy) return;
           if (step === STEPS) {
             call();
@@ -197,7 +197,7 @@ export function usePress(ref: RefObject<HTMLElement | null>, active = true): voi
           const stretch = 1 + (3 / Math.max(height, 1)) * pull;
           copy.style.scale = `${grown * stretch} ${grown / stretch}`;
           copy.style.translate = `${4.5 * pull}px 0px`;
-          frame = requestAnimationFrame(next);
+          stopFrame = idleFrame(next);
         });
       },
       call,

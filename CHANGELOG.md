@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.7] - 2026-12-04
+
+### Changed
+
+- A control's first press, lift or switch drawn ahead on a hidden copy (Glisse's rehearsal) is no longer drawn again when the marked backdrop only changes size, as a page whose cards grow in as they scroll into view: it's drawn again only when what it's drawn as changes (the control's class, theme, lens height or scale, the marked content behind it, or the bend being turned off or on, now part of a control's kind). Marked content coming or going re-checks each control the same way.
+- Rehearsals wait until their control is within a screen of being seen, and until the page hasn't been scrolled for 0.6 s (as after a press, at most 4 s); each of a rehearsal's 20 steps takes the next frame after the page has a moment to spare (`requestIdleCallback`; the next frame where there is none, as in Safari). What's drawn is unchanged: screenshots of a first press, mid-press and held, in light and dark, match.
+- Measured on the production build of the catalogue, Chromium at 1440 px with a 4× slowed CPU, before → after (median of four): scrolling for 14 s while the page grows three cards at a time every 3.5 s, dropped frames 65 → 20 and main-thread time 80 → 31%, with 41 → 4 rehearsals during the scroll; the first 8 s after load 72 → 55% of the main thread, the first 20 s 35 → 28%, 18 → 13 rehearsals. With the page growing six times in its first 5 s, as content loading, 21 → 13 rehearsals and 36 → 29% of the main thread over the first 20 s.
+- `e2e/idle.mjs` waits for the copies drawn ahead to be done before it measures a page at rest: in software-drawn WebKit each takes seconds.
+
 ## [0.2.6] - 2026-12-04
 
 ### Changed
@@ -120,6 +129,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.7]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.7
 [0.2.6]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.6
 [0.2.5]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.5
 [0.2.4]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.4
