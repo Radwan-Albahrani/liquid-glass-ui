@@ -55,6 +55,19 @@ const paths: Record<string, string> = {
   command: 'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
   branch: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
   keyboardDown: 'M3 4h18v10H3zM7 8h.01M11 8h.01M15 8h.01M8 11h8M9 18l3 3 3-3',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  at: 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.5 7.1',
+  list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  checklist: 'M4 6.5l1.5 1.5L8 5.5M4 16.5l1.5 1.5L8 15.5M11 7h9M11 17h9',
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
+  quote: 'M5 7h5v6l-2 4H5l2-4H5zM14 7h5v6l-2 4h-3l2-4h-2z',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  smile: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+  copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
+  tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
+  lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 };
 
 export type IconName = keyof typeof paths;
@@ -63,7 +76,7 @@ export type IconName = keyof typeof paths;
 export const isIconName = (name: string): name is IconName => Object.hasOwn(paths, name);
 
 export function Icon({ name, size, ...props }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
-  const dots = name === 'more';
+  const dots = name === 'more' || name === 'grip';
   return (
     <svg
       viewBox="0 0 24 24"

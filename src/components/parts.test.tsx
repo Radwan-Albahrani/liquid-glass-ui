@@ -49,14 +49,21 @@ describe('Group and Row', () => {
     expect(screen.getByText('Off').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('keeps swipe actions out of the accessibility tree: a swipe is a shortcut, never the only way', () => {
+  it('gives a key and a screen reader the swipe actions as buttons, once each', async () => {
+    const user = userEvent.setup();
+    const later = vi.fn<() => void>();
     render(
       <Group>
-        <Row title="Disk 83% full" swipe={{ trailing: [{ label: 'Later', onAction: vi.fn<() => void>() }] }} />
+        <Row title="Disk 83% full" swipe={{ trailing: [{ label: 'Later', onAction: later }] }} />
       </Group>,
     );
-    expect(screen.queryByRole('button', { name: 'Later' })).toBeNull();
-    expect(screen.getByText('Later').closest('[aria-hidden]')).not.toBeNull();
+    const actions = screen.getByRole('group', { name: 'Actions' });
+    expect(within(actions).getAllByRole('button')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Later' })).toHaveLength(1);
+    await user.tab();
+    expect(within(actions).getByRole('button', { name: 'Later' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+    expect(later).toHaveBeenCalledOnce();
   });
 
   it('SwitchRow is a switch named by its row title, at the row’s end', async () => {

@@ -29,6 +29,15 @@ All notable changes to this project are documented here. The format follows [Kee
   sparkle, shield, server, command, branch, keyboardDown; `isIconName` tells a kit glyph from a name in data.
 - `Sheet` and `Toaster` take `material="solid"`, for sheets and toasts that cover glass (glass is never stacked).
 - Catalogue entries: grouped lists, states and feedback, command palette, split view. Tests: `parts.test.tsx`.
+- `Board` and `BoardColumn`: columns of cards dragged between columns, with `useLaidWhenIdle` (cards laid out a few a
+  frame while the page is idle and still), `useLaidOnce` and `revealRow`.
+- `Sortable` and `SortHandle`: a list put in order by a drag on its grip, or by Space, the arrows and Space again, each
+  move read out.
+- `Suggest` and `caretPoint`: suggestions under the caret of a field that keeps the focus (an @mention), as the
+  field's combobox list.
+- Icons: calendar, grip, at, list, checklist, code, quote, eye, smile, copy, tag, lock, external.
+- `SwipeRow` gives a key, a mouse and a screen reader the same actions as buttons: out of sight until the row is
+  focused or hovered. Tests: `board.test.tsx`.
 
 ### Changed
 
@@ -38,6 +47,11 @@ All notable changes to this project are documented here. The format follows [Kee
   (bottom).
 - The large title follows the type scale: 34 on a phone, 28 on a desktop.
 - A row's value gives way to its label: at most 34% of the viewport, ellipsized.
+- Glisse loads in two parts. Glass at rest (frost and rim) is there from the first frame; the engine that bends and
+  moves it (lenses, the drawn bend, presses and rehearsals, about 30 kB gzip) loads on the page's first press, key,
+  wheel or scroll, or when an app calls `loadGlass()`. New in `glisse`: `useBend`, `useGlassPress`, `whenEngine`,
+  `engine`, `loadEngine`. Tests: `load.test.tsx`.
+- `SwitchRow` lives in its own module, so a page of plain rows doesn't load the switch.
 
 ## [0.2.9] - 2026-12-05
 

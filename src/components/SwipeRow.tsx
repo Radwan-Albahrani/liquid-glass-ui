@@ -19,7 +19,14 @@ const SETTLE = { stiffness: 520, damping: 46, mass: 1 };
 
 const styles = stylex.create({
   // the page scrolls vertically; a sideways drag is the row's
-  root: { position: 'relative', overflow: 'hidden', touchAction: 'pan-y', minWidth: 0 },
+  root: {
+    position: 'relative',
+    overflow: 'hidden',
+    touchAction: 'pan-y',
+    minWidth: 0,
+    // a hovered row shows its actions to a mouse (reach reads it)
+    '--lg-swipe-reach': { default: 'inset(50%)', ':hover': { default: 'inset(50%)', [media.hover]: 'none' } },
+  },
   // the actions wait under the row; only the side being revealed shows
   side: {
     position: 'absolute',
@@ -29,6 +36,20 @@ const styles = stylex.create({
   },
   start: { left: 0 },
   end: { right: 0, flexDirection: 'row-reverse' },
+  // the same actions for a key, a mouse or a screen reader: out of sight until focused or the row is hovered
+  reach: {
+    position: 'absolute',
+    insetBlock: 0,
+    right: 0,
+    zIndex: 1,
+    display: 'flex',
+    minWidth: 0,
+    margin: 0,
+    padding: 0,
+    borderWidth: 0,
+    clipPath: { default: 'var(--lg-swipe-reach, inset(50%))', ':focus-within': 'none' },
+    whiteSpace: 'nowrap',
+  },
   action: {
     display: 'grid',
     justifyItems: 'center',
@@ -66,7 +87,7 @@ let openRow: (() => void) | null = null;
 
 /**
  * Swipe actions on a list row, touch only: drag right for `leading`, left for `trailing`. A short swipe reveals the
- * actions, a long one runs the first. A shortcut only: what it does must be offered elsewhere too (a menu, the page).
+ * actions, a long one runs the first. A key, a mouse (on hover) or a screen reader reaches them as buttons after the row.
  */
 export function SwipeRow({
   leading = [],
@@ -223,6 +244,14 @@ export function SwipeRow({
       <div ref={over} {...stylex.props(styles.over)}>
         {children}
       </div>
+      <fieldset aria-label="Actions" {...stylex.props(styles.reach)}>
+        {[...leading, ...trailing].map((a) => (
+          <button key={a.label} type="button" onClick={a.onAction} {...stylex.props(styles.action, styles[a.tone ?? 'idle'])}>
+            {a.icon}
+            {a.label}
+          </button>
+        ))}
+      </fieldset>
     </div>
   );
 }

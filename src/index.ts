@@ -1,5 +1,6 @@
 export * from './components/Avatar';
 export * from './components/Badge';
+export * from './components/Board';
 export * from './components/Button';
 export * from './components/Card';
 export * from './components/Choice';
@@ -20,7 +21,9 @@ export * from './components/Select';
 export * from './components/Sheet';
 export * from './components/Sidebar';
 export * from './components/Skeleton';
+export * from './components/Sortable';
 export * from './components/SplitView';
+export * from './components/Suggest';
 export * from './components/SwipeRow';
 export * from './components/Switch';
 export * from './components/SwitchRow';
