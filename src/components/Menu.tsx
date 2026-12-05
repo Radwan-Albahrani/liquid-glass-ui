@@ -462,6 +462,33 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
     };
   }, [opener, morphing]);
 
+  // The card renders where its menu is, so a list reordered around the menu moves the card with it, and the browser
+  // takes a moved popover out of the top layer without telling UI SDK: the menu stayed open with nothing shown, and
+  // a right-click on its area did nothing. While the menu is open, the card goes back up, with the focus it had.
+  useLayoutEffect(() => {
+    const card = surface.current?.parentElement;
+    if (!card) return;
+    const doc = card.ownerDocument;
+    let focused: HTMLElement | null = null;
+    const focusIn = (event: FocusEvent) => {
+      focused = event.target instanceof HTMLElement ? event.target : null;
+    };
+    card.addEventListener('focusin', focusIn);
+    const moved = new MutationObserver(() => {
+      const host = card.closest<HTMLElement>('[popover]');
+      if (!host?.isConnected || !card.hasAttribute('data-open') || host.matches(':popover-open')) return;
+      host.showPopover();
+      const active = doc.activeElement;
+      if (focused?.isConnected && card.contains(focused) && (!active || active === doc.body))
+        focused.focus({ preventScroll: true });
+    });
+    moved.observe(doc, { childList: true, subtree: true });
+    return () => {
+      card.removeEventListener('focusin', focusIn);
+      moved.disconnect();
+    };
+  }, []);
+
   return (
     <>
       <span ref={surface} {...stylex.props(popupMotion.wrap, morph ? styles.morphSurface : popupMotion.layer)}>

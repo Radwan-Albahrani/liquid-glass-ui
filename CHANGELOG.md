@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - A sheet gives the page its taps from the moment it starts to close: a tap on the page while the sheet still slides away lands on the first try. On touch screens UI SDK makes the sheet's full-screen host a scroller that took every tap until the sheet was gone (it now lets them through once it's closing), and took a tap inside the backdrop of a sheet still leaving as meant for the backdrop (the dim is now drawn, while it fades, as a shadow round an empty box, the same to see). `e2e/sheet-close.mjs` checks it in Chromium on a touch screen and in WebKit; before, both failed.
+- An open menu the page moves stays shown. Its card renders where the menu is, so a list reordered around a row whose menu was open (a dropped item settling into place, an update arriving) moved the card with it, and the browser takes a moved popover out of the top layer without a word to UI SDK: the menu stayed open with nothing on screen, and a right-click on its area did nothing until a press somewhere else closed it. While a menu is open its card now goes back up when it's moved, and the focus it had inside goes back to it. `e2e/menu-move.mjs` moves an open context menu and an open button menu in Chromium and WebKit and checks each is still shown, keeps its keys, closes, and opens again; without the fix it fails.
 
 ### Changed
 

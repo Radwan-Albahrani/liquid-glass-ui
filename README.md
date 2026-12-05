@@ -374,6 +374,7 @@ bun run test           # unit and behaviour tests (Vitest, Testing Library)
 bun run e2e            # pill alignment in Chromium and WebKit (Playwright; needs the dev server)
 bun run e2e:prod       # the production build: no console errors, Glisse's stylesheet in, no stray hidden copies (after build:site)
 node e2e/search.mjs    # the docked search on the visual viewport, and tab badges (needs the dev server)
+node e2e/menu-move.mjs # an open menu the page moves stays shown (needs the dev server)
 bun run build          # verify, build the site into dist/, then the single-file demo
 bun run demo           # dist-demo/liquid-glass.html: the demo app in one file, no network loads
 bun run readme-assets  # regenerate the README images in .github/assets (needs the dev server)
