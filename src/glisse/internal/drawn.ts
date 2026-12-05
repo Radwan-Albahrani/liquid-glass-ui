@@ -1,5 +1,5 @@
 import { boxUnits, lensField, shapeOf, tuning, UNDERSTUDY, type Lens, type LensOptions, type Shape } from "./lens";
-import { ASIDE, eachFrame, wake, watch } from "./frames";
+import { ASIDE, eachFrame, inPopover, wake, watch } from "./frames";
 import { finishOf } from "./optics";
 
 // WebKit (Safari, and every browser on iOS) can't filter a backdrop with a
@@ -725,8 +725,9 @@ function scene(source: HTMLElement): Scene {
     wake();
   };
   const observer = new MutationObserver((records) => {
-    // The lenses' own canvases aren't the content's, nor are the unseen copies controls rehearse on (see understudy).
-    const unseenCopy = (node: Node) => node instanceof Element && !!node.closest(`.lg-drawn, [${UNDERSTUDY}], [${ASIDE}]`);
+    // The lenses' own canvases aren't the content's, nor are the unseen copies controls rehearse on (see understudy) or a sheet over it.
+    const unseenCopy = (node: Node) =>
+      node instanceof Element && (!!node.closest(`.lg-drawn, [${UNDERSTUDY}], [${ASIDE}]`) || inPopover(node, source));
     const ours = (record: MutationRecord) =>
       unseenCopy(record.target) ||
       (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].every(unseenCopy) && record.addedNodes.length + record.removedNodes.length > 0);
@@ -737,6 +738,7 @@ function scene(source: HTMLElement): Scene {
       const node = record.type === "attributes" ? record.target.parentElement : record.target;
       const at = node instanceof Element ? node : node?.parentElement;
       if (!at || at === source || !source.contains(at)) return mark();
+      if (inPopover(at, source)) continue;
       made.dirty.add(at);
     }
     if (made.dirty.size) wake();
@@ -808,6 +810,8 @@ function survey(made: Scene, pen: CanvasRenderingContext2D): void {
   const visit = (element: Element, alpha: number) => {
     const style = getComputedStyle(element);
     if (style.display === "none" || element.classList.contains("lg-drawn") || element.hasAttribute(UNDERSTUDY) || element.hasAttribute(ASIDE)) return;
+    // A popover open is drawn over the page, not in it.
+    if (element !== made.source && element.hasAttribute("popover")) return;
     alpha *= parseFloat(style.opacity) || 0;
     if (alpha <= 0) return;
     const shown = style.visibility !== "hidden";
@@ -891,7 +895,9 @@ function measure(made: Scene, frame: number, pen: CanvasRenderingContext2D): voi
   const scale = (made.scale = (made.source.offsetWidth && from.width / made.source.offsetWidth) || 1);
   const now = performance.now();
   const settled =
-    now - made.boxesAt < TRUSTED && !made.pieces.some((piece) => piece.live) && !made.source.getAnimations({ subtree: true }).some(moves);
+    now - made.boxesAt < TRUSTED &&
+    !made.pieces.some((piece) => piece.live) &&
+    !made.source.getAnimations({ subtree: true }).some((animation) => moves(animation) && !inPopover((animation.effect as KeyframeEffect).target, made.source));
   if (settled && made.boxesOf === made.version) return;
   // Found again in part, the pieces kept keep their boxes, until they're next due to be measured.
   const carried = settled ? made.carried : null;

@@ -18,8 +18,23 @@ import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { merge } from './merge';
 
+const closing = ':is([data-closed])';
+
 const styles = stylex.create({
-  backdrop: { position: 'fixed', inset: 0, backgroundColor: colors.scrim },
+  // closing, the dim is a shadow round an empty box: UI SDK eats taps inside a leaving backdrop's box, the page wants them
+  backdrop: {
+    position: 'fixed',
+    top: { default: 0, [closing]: '50%' },
+    left: { default: 0, [closing]: '50%' },
+    right: { default: 0, [closing]: 'auto' },
+    bottom: { default: 0, [closing]: 'auto' },
+    width: { default: null, [closing]: 0 },
+    height: { default: null, [closing]: 0 },
+    padding: { default: null, [closing]: 0 },
+    borderWidth: { default: null, [closing]: 0 },
+    backgroundColor: { default: colors.scrim, [closing]: 'transparent' },
+    boxShadow: { default: null, [closing]: `0 0 0 100vmax ${colors.scrim}` },
+  },
   // an inset floating sheet, as iOS 26 draws one: rounded all round, clear of the screen's edges
   sheet: {
     display: 'flex',

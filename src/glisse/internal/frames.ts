@@ -7,6 +7,12 @@ const QUIET = 4;
 /** Marks a popup laid over the page (a menu, a select, a popover, a tooltip): what changes or animates in it moves nothing under glass. */
 export const ASIDE = "data-glisse-aside";
 
+/** Whether `node` is in a popover inside `content`: drawn in the top layer (a sheet, a dialog), never under its glass. */
+export function inPopover(node: Element | null | undefined, content: Element): boolean {
+  const popover = node?.closest("[popover]");
+  return !!popover && popover !== content && content.contains(popover);
+}
+
 const loops = new Set<(frame: number) => void>();
 const busy = new Set<() => boolean>();
 const woken = new Set<() => void>();
@@ -104,7 +110,7 @@ function animating(): boolean {
     const kind = kindOf(animation, effect);
     for (const [element, counts] of watched) {
       if (target === element || target.contains(element)) return true;
-      if (!counts.content || kind === "painted" || !element.contains(target)) continue;
+      if (!counts.content || kind === "painted" || !element.contains(target) || inPopover(target, element)) continue;
       if (kind === "laid") return true;
       near ??= [...watched].filter(([, c]) => c.glass).map(([glass]) => glass.getBoundingClientRect());
       const box = target.getBoundingClientRect();

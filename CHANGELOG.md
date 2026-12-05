@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.2.9] - 2026-12-05
+
+### Fixed
+
+- A sheet gives the page its taps from the moment it starts to close: a tap on the page while the sheet still slides away lands on the first try. On touch screens UI SDK makes the sheet's full-screen host a scroller that took every tap until the sheet was gone (it now lets them through once it's closing), and took a tap inside the backdrop of a sheet still leaving as meant for the backdrop (the dim is now drawn, while it fades, as a shadow round an empty box, the same to see). `e2e/sheet-close.mjs` checks it in Chromium on a touch screen and in WebKit; before, both failed.
+
+### Changed
+
+- Glass over content that holds an open sheet or dialog (a popover: drawn in the top layer, over the page) no longer takes the sheet as part of what's under it: drawn glass (WebKit, as on an iPhone) surveyed the sheet into its picture of the page, measured every piece again each frame while the sheet moved, and painted the page again under the glass, so a sheet opening or closing redrew the page behind the glass every frame. Measured on an app page with glass over it and a sheet of switches, as an iPhone in Chromium with a 4× slowed CPU (a loaded machine, so the shape matters more than the numbers): per open and close of a sheet, 34 to 51 paints of the page into the glass's picture and 5 to 8 texture uploads → none; a close took 1.7 to 2.2 s at 3 to 4 fps → 0.8 to 1.1 s at 13 to 31 fps.
+
 ## [0.2.8] - 2026-12-05
 
 ### Changed
@@ -141,6 +151,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.2.9]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.9
 [0.2.8]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.8
 [0.2.7]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.7
 [0.2.6]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.6
