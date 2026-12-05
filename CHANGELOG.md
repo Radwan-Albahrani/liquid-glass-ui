@@ -38,6 +38,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - Icons: calendar, grip, at, list, checklist, code, quote, eye, smile, copy, tag, lock, external.
 - `Row` takes an `accessory`: a control at the very end that stays outside the row's press target (the ••• of a row
   that opens something), so a pressable row never nests one button in another.
+- `FoldingGroup`: a `Group` whose header folds its rows away (a chevron, the header and a count), its state held by
+  the app so it can remember it; the rows slide shut.
 - `SwipeRow` gives a key, a mouse and a screen reader the same actions as buttons: out of sight until the row is
   focused or hovered. Tests: `board.test.tsx`.
 

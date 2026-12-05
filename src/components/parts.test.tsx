@@ -7,7 +7,7 @@ import { CommandPalette, PaletteGroup, PaletteItem } from './CommandPalette';
 import { EmptyState } from './Empty';
 import { Icon, isIconName } from './Icon';
 import { KeyboardToolbar } from './KeyboardToolbar';
-import { Group, Row } from './List';
+import { FoldingGroup, Group, Row } from './List';
 import { Spinner } from './Progress';
 import { SkeletonRows } from './Skeleton';
 import { SplitView } from './SplitView';
@@ -199,5 +199,30 @@ describe('Row accessory', () => {
     const actions = screen.getByRole('button', { name: 'Actions' });
     expect(row.contains(actions)).toBe(false);
     expect(row.closest('li')?.contains(actions)).toBe(true);
+  });
+});
+
+describe('FoldingGroup', () => {
+  it('folds its rows away under a header that says whether it is open', async () => {
+    const changed = vi.fn<(open: boolean) => void>();
+    const { rerender } = render(
+      <FoldingGroup header="Slack" count={2} open onOpenChange={changed}>
+        <Row title="Work Slack" />
+        <Row title="Team Slack" />
+      </FoldingGroup>,
+    );
+    const header = screen.getByRole('button', { name: /Slack/ });
+    expect(header).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('list', { name: /Slack/ })).toBeInTheDocument();
+    await userEvent.click(header);
+    expect(changed).toHaveBeenCalledWith(false);
+    rerender(
+      <FoldingGroup header="Slack" count={2} open={false} onOpenChange={changed}>
+        <Row title="Work Slack" />
+        <Row title="Team Slack" />
+      </FoldingGroup>,
+    );
+    expect(header).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Work Slack')).not.toBeInTheDocument();
   });
 });

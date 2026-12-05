@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible';
 import { renderElement, type PartProps } from '@ui-sdk/react/primitive';
 import { useId, type ReactNode } from 'react';
 import { colors, duration, font, media, radius, size, space, text, type } from '../tokens/tokens.stylex';
@@ -20,6 +21,49 @@ const styles = stylex.create({
     overflow: 'hidden',
   },
   group: { display: 'grid', gap: 7, minWidth: 0 },
+  // a folding caption: the whole caption is the button, its chevron turning as it opens
+  fold: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: space.sm,
+    width: '100%',
+    minHeight: size.touch,
+    marginBlock: `calc((${size.touch} - 1lh) / -2)`,
+    padding: 0,
+    borderWidth: 0,
+    borderRadius: radius.sm,
+    backgroundColor: 'transparent',
+    font: 'inherit',
+    letterSpacing: 'inherit',
+    textTransform: 'inherit',
+    color: 'inherit',
+    textAlign: 'start',
+    cursor: 'pointer',
+    outline: 'none',
+    WebkitTapHighlightColor: 'transparent',
+    boxShadow: { default: 'none', ':focus-visible': `0 0 0 2px ${colors.focus}` },
+  },
+  foldCount: { marginInlineStart: 'auto', fontVariantNumeric: 'tabular-nums', letterSpacing: 0 },
+  foldChevron: {
+    display: 'inline-flex',
+    transitionProperty: 'transform',
+    transitionDuration: { default: duration.quick, [media.still]: '0s' },
+    transform: 'rotate(-90deg)',
+  },
+  foldChevronOpen: { transform: 'none' },
+  // the panel's measured height eases; its padding gives the list's shadow room inside the clip
+  foldPanel: {
+    display: 'grid',
+    gap: 7,
+    overflow: 'hidden',
+    padding: 6,
+    margin: -6,
+    height: 'var(--collapsible-panel-height)',
+    transitionProperty: 'height, opacity',
+    transitionDuration: { default: '240ms', [media.still]: '0s' },
+    transitionTimingFunction: 'cubic-bezier(0.2, 0, 0, 1)',
+    opacity: { default: 1, ':is([data-starting-style], [data-ending-style])': 0 },
+  },
   header: {
     margin: 0,
     paddingInline: space.xl,
@@ -199,6 +243,51 @@ export function Group({ header, footer, children }: { header?: ReactNode; footer
       <List aria-labelledby={header ? id : undefined}>{children}</List>
       {footer && <Footnote>{footer}</Footnote>}
     </section>
+  );
+}
+
+/**
+ * A Group whose caption folds its rows away: the caption is a button with a turning chevron and, at its end, what the
+ * group holds (`count`). Controlled, so the screen can remember what each viewer folded.
+ */
+export function FoldingGroup({
+  header,
+  count,
+  open,
+  onOpenChange,
+  footer,
+  children,
+}: {
+  header: ReactNode;
+  count?: ReactNode;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+      }}
+      {...stylex.props(styles.group)}
+    >
+      <h3 {...stylex.props(styles.header)}>
+        <CollapsibleTrigger id={id} {...stylex.props(styles.fold)}>
+          <span {...stylex.props(styles.foldChevron, open && styles.foldChevronOpen)}>
+            <Icon name="down" size={14} aria-hidden />
+          </span>
+          {header}
+          {count != null && <span {...stylex.props(styles.foldCount)}>{count}</span>}
+        </CollapsibleTrigger>
+      </h3>
+      <CollapsiblePanel {...stylex.props(styles.foldPanel)}>
+        <List aria-labelledby={id}>{children}</List>
+        {footer && <Footnote>{footer}</Footnote>}
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
