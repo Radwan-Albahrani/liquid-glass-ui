@@ -27,7 +27,8 @@ const styles = stylex.create({
     animationIterationCount: 'infinite',
   },
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: space.sm, minWidth: 0 },
-  label: { fontSize: text.footnote, color: colors.muted },
+  // a narrow row cuts the label short rather than running it into the value
+  label: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: text.footnote, color: colors.muted },
   value: { fontSize: text.footnote, color: colors.muted, fontVariantNumeric: 'tabular-nums', fontFamily: font.sans },
   track: {
     gridColumnStart: 1,

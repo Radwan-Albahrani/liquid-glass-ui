@@ -57,6 +57,12 @@ All notable changes to this project are documented here. The format follows [Kee
   `engine`, `loadEngine`. Tests: `load.test.tsx`.
 - `SwitchRow` lives in its own module, so a page of plain rows doesn't load the switch.
 
+### Fixed
+
+- `TopBar` keeps room for its leading and trailing buttons on a narrow phone (a back button and two actions at
+  320 px): the centred title is cut short instead of the actions spilling past the screen's edge.
+- `Progress` cuts a long label short instead of running it into the percentage.
+
 ## [0.2.9] - 2026-12-05
 
 ### Fixed

@@ -29,7 +29,8 @@ const styles = stylex.create({
     left: 0,
     right: 0,
     display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+    // the sides keep room for their buttons; a narrow phone cuts the centred title short instead
+    gridTemplateColumns: 'minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)',
     alignItems: 'center',
     gap: space.md,
     paddingTop: `calc(env(safe-area-inset-top) + ${space.md})`,
