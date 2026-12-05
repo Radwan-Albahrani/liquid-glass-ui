@@ -7,10 +7,11 @@ import { CommandPalette, PaletteGroup, PaletteItem } from './CommandPalette';
 import { EmptyState } from './Empty';
 import { Icon, isIconName } from './Icon';
 import { KeyboardToolbar } from './KeyboardToolbar';
-import { Group, Row, SwitchRow } from './List';
+import { Group, Row } from './List';
 import { Spinner } from './Progress';
 import { SkeletonRows } from './Skeleton';
 import { SplitView } from './SplitView';
+import { SwitchRow } from './SwitchRow';
 
 // The grouped-list parts and the feedback parts: what assistive technology and keys see of each.
 

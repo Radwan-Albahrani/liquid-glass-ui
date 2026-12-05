@@ -23,6 +23,7 @@ export * from './components/Skeleton';
 export * from './components/SplitView';
 export * from './components/SwipeRow';
 export * from './components/Switch';
+export * from './components/SwitchRow';
 export * from './components/Tabs';
 export * from './components/Toast';
 export * from './components/Toolbar';

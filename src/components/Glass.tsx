@@ -136,3 +136,6 @@ export function useSolid() {
 }
 
 export { pressRef } from './press';
+
+/** Loads what moves and bends glass now, rather than the first time the page is used (see glisse/load.ts). */
+export { loadEngine as loadGlass } from '../glisse';

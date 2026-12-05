@@ -2,7 +2,7 @@
 // few points (15 under a finger, 6 under a mouse), stretches and follows a drag on a rubber band, lights up under
 // the pointer and bounces back past its size on release. Here it runs on any element through a callback ref, and
 // lights the glass layer inside the element, where Glisse's controls are their own glass.
-import { createSpring, idleFrame, kindOf, quiet, rehearsing, understudy, unseen } from '../glisse';
+import { createSpring, whenEngine, type Rehearsal } from '../glisse';
 
 interface Feel {
   /** How many pixels the longer side grows while pressed. */
@@ -175,44 +175,48 @@ export function attachPress(el: HTMLElement): () => void {
     if (placed) el.style.removeProperty('position');
     placed = false;
   };
-  const ready = rehearsing(
-    (done) => {
-      if (quiet() || pointer || disabled() || unseen(el)) {
-        done();
-        return;
-      }
-      const { width, height } = el.getBoundingClientRect();
-      const pulled = stretches(el);
-      placed = getComputedStyle(el).position === 'static';
-      if (placed) el.style.position = 'relative';
-      copy = understudy(el);
-      mark(copy, true);
-      copy.style.setProperty('--lg-x', '50%');
-      copy.style.setProperty('--lg-y', '50%');
-      let step = 0;
-      stopFrame = idleFrame(function next() {
-        if (!copy) return;
-        if (step === STEPS) {
-          call();
-          done(true);
+  // the rehearsal comes with the rest of Glisse, once the page is used: the springs above are here before it
+  let ready: Rehearsal | null = null;
+  const unwait = whenEngine(({ rehearsing, quiet, unseen, understudy, idleFrame, kindOf }) => {
+    ready = rehearsing(
+      (done) => {
+        if (quiet() || pointer || disabled() || unseen(el)) {
+          done();
           return;
         }
-        const amount = ++step / STEPS;
-        const grown = 1 + (POINTER.grow / Math.max(width, height, 1)) * Math.min(1, 2 * amount);
-        const pull = pulled ? Math.max(0, 2 * amount - 1) : 0;
-        const stretch = 1 + (3 / Math.max(height, 1)) * pull;
-        copy.style.scale = `${grown * stretch} ${grown / stretch}`;
-        copy.style.translate = `${4.5 * pull}px 0px`;
-        stopFrame = idleFrame(next);
-      });
-    },
-    call,
-    () => `press|${kindOf(el)}`,
-    el,
-  );
+        const { width, height } = el.getBoundingClientRect();
+        const pulled = stretches(el);
+        placed = getComputedStyle(el).position === 'static';
+        if (placed) el.style.position = 'relative';
+        copy = understudy(el);
+        mark(copy, true);
+        copy.style.setProperty('--lg-x', '50%');
+        copy.style.setProperty('--lg-y', '50%');
+        let step = 0;
+        stopFrame = idleFrame(function next() {
+          if (!copy) return;
+          if (step === STEPS) {
+            call();
+            done(true);
+            return;
+          }
+          const amount = ++step / STEPS;
+          const grown = 1 + (POINTER.grow / Math.max(width, height, 1)) * Math.min(1, 2 * amount);
+          const pull = pulled ? Math.max(0, 2 * amount - 1) : 0;
+          const stretch = 1 + (3 / Math.max(height, 1)) * pull;
+          copy.style.scale = `${grown * stretch} ${grown / stretch}`;
+          copy.style.translate = `${4.5 * pull}px 0px`;
+          stopFrame = idleFrame(next);
+        });
+      },
+      call,
+      () => `press|${kindOf(el)}`,
+      el,
+    );
+  });
   // a control that was disabled rehearses once it no longer is
   const enabled = new MutationObserver(() => {
-    if (!disabled()) ready.retry();
+    if (!disabled()) ready?.retry();
   });
   enabled.observe(el, { attributeFilter: ['disabled', 'data-disabled'] });
   // still pressed when the focus leaves, it's let go: the key comes up somewhere else
@@ -227,7 +231,8 @@ export function attachPress(el: HTMLElement): () => void {
   return () => {
     end();
     lift();
-    ready();
+    unwait();
+    ready?.();
     enabled.disconnect();
     for (const spring of springs) spring.stop();
     el.removeEventListener('pointerdown', down);

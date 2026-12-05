@@ -6,7 +6,6 @@ import { Icon } from './Icon';
 import { Spinner } from './Progress';
 import { SwipeRow, type SwipeAction } from './SwipeRow';
 import { merge } from './merge';
-import { Switch } from './Switch';
 
 const styles = stylex.create({
   // an inset grouped list, iOS's settings look: rows on one rounded panel, hairlines inset past the tile
@@ -296,35 +295,5 @@ export function Row({
         row
       )}
     </li>
-  );
-}
-
-/** A row whose control is a switch, labelled by the row's title. Tapping the switch toggles it; the row stays still. */
-export function SwitchRow({
-  checked,
-  onCheckedChange,
-  disabled,
-  ...row
-}: Omit<RowProps, 'trailing' | 'value' | 'chevron' | 'variant' | 'render'> & {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  const id = useId();
-  return (
-    <Row
-      {...row}
-      disabled={disabled}
-      title={<span id={id}>{row.title}</span>}
-      trailing={
-        <Switch
-          aria-labelledby={id}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(on: boolean) => {
-            onCheckedChange(on);
-          }}
-        />
-      }
-    />
   );
 }

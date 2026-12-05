@@ -35,7 +35,13 @@ export function usePress(ref: RefObject<HTMLElement | null>, active = true): voi
   useEffect(() => {
     const el = ref.current;
     if (!el || !active) return;
+    return attachGlassPress(el);
+  }, [ref, active]);
+}
 
+/** What usePress does, for glass that's given it once Glisse has loaded. Returns the function that takes it away. */
+export function attachGlassPress(el: HTMLElement): () => void {
+  {
     const value = [1, 1, 0, 0];
     const paint = () => {
       el.style.scale = `${value[0]} ${value[1]}`;
@@ -230,5 +236,5 @@ export function usePress(ref: RefObject<HTMLElement | null>, active = true): voi
       el.style.removeProperty("scale");
       el.style.removeProperty("translate");
     };
-  }, [ref, active]);
+  }
 }

@@ -1,24 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { Switch as Root } from '@ui-sdk/react/switch';
 import { useEffect, useRef, type ComponentProps } from 'react';
-import {
-  boxUnits,
-  createLens,
-  createOpticLens,
-  createSpring,
-  drawsGlass,
-  held,
-  idleFrame,
-  kindOf,
-  liftAhead,
-  quiet,
-  rehearsing,
-  understudy,
-  unseen,
-  type LensOptions,
-  type Optic,
-  type Rehearsal,
-} from '../glisse';
+import { createSpring, held, whenEngine, type Engine, type Lens, type LensOptions, type Optic, type Rehearsal } from '../glisse';
 import { colors } from '../tokens/tokens.stylex';
 import { merge } from './merge';
 import { withClass } from './Selection';
@@ -55,9 +38,13 @@ const isOn = (el: Element) => el.getAttribute('aria-checked') === 'true';
 const isOff = (el: Element) => el.matches(':disabled, [data-disabled], [data-readonly]');
 
 /** Draws a switch's first lift ahead of its first press on a hidden copy, as a bar's is (see Selection.tsx). */
-function rehearse(el: HTMLElement, busy: () => boolean): Rehearsal {
+function rehearse(
+  { quiet, unseen, understudy, createLens, idleFrame, rehearsing, kindOf }: Engine,
+  el: HTMLElement,
+  busy: () => boolean,
+): Rehearsal {
   let copy: HTMLElement | null = null;
-  let lens: ReturnType<typeof createLens> | null = null;
+  let lens: Lens | null = null;
   let stopFrame: (() => void) | null = null;
   const end = () => {
     stopFrame?.();
@@ -125,16 +112,13 @@ export function Switch({ className, style, ...props }: Omit<ComponentProps<typeo
     if (!el || !parts) return;
     const { bed, track, fill, inset, insetFill, thumb, face } = parts;
     const fills = [fill, insetFill];
-    const filtered = () => createLens(thumb, inset, LENS, bed);
-    const drawn = boxUnits() && drawsGlass();
-    const lens = drawn
-      ? createOpticLens(thumb, null, LENS, { layers: () => [track, fill], replaces: bed, tune: OPTIC, instead: filtered })
-      : filtered();
+    // the lens comes with the rest of Glisse, once the page is used: the thumb springs and lifts before then
+    let lens: Lens | null = null;
     let x = 0;
     let scale = 0.65;
     const paint = () => {
       thumb.style.transform = `translate(${x}px, -50%) scale(${scale})`;
-      lens.update();
+      lens?.update();
     };
 
     const initial = isOn(el) ? 1 : 0;
@@ -149,7 +133,7 @@ export function Switch({ className, style, ...props }: Omit<ComponentProps<typeo
       scale = 0.65 + 0.25 * value;
       face.style.opacity = String(1 - 0.85 * unit(value));
       el.style.setProperty('--lg-lift', String(unit(value)));
-      lens.setActive(value > 0.01);
+      lens?.setActive(value > 0.01);
       paint();
     });
     position.paint();
@@ -169,11 +153,25 @@ export function Switch({ className, style, ...props }: Omit<ComponentProps<typeo
     let ignoreClick = false;
     let ours = false;
     const busy = () => !!gesture || isOff(el);
-    const ready = drawn
-      ? liftAhead((amount) => {
-          lift.set(amount, true);
-        }, busy)
-      : (rehearsal.current = rehearse(el, busy));
+    let ready: () => void = () => undefined;
+    const unwait = whenEngine((engine) => {
+      const filtered = () => engine.createLens(thumb, inset, LENS, bed);
+      const drawn = engine.boxUnits() && engine.drawsGlass();
+      lens = drawn
+        ? engine.createOpticLens(thumb, null, LENS, {
+            layers: () => [track, fill],
+            replaces: bed,
+            tune: OPTIC,
+            instead: filtered,
+          })
+        : filtered();
+      ready = drawn
+        ? engine.liftAhead((amount) => {
+            lift.set(amount, true);
+          }, busy)
+        : (rehearsal.current = rehearse(engine, el, busy));
+      lift.paint();
+    });
 
     // UI SDK's switch says whether it's on: follow it, whatever changed it
     const sync = () => {
@@ -276,10 +274,11 @@ export function Switch({ className, style, ...props }: Omit<ComponentProps<typeo
     el.addEventListener('click', click, true);
     return () => {
       rehearsal.current = null;
+      unwait();
       ready();
       checks.disconnect();
       for (const spring of [position, color, lift]) spring.stop();
-      lens.destroy();
+      lens?.destroy();
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);

@@ -8,19 +8,14 @@ import * as stylex from '@stylexjs/stylex';
 import { Children, isValidElement, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { colors, font, radius } from '../tokens/tokens.stylex';
 import {
-  createBackdropLens,
-  createLens,
   createSpring,
   held,
-  idleFrame,
-  kindOf,
-  quiet,
-  refractSelection,
   refractsBackdrop,
-  rehearsing,
-  understudy,
-  unseen,
-  useRefraction,
+  useBend,
+  whenEngine,
+  type BackdropLens,
+  type Engine,
+  type Lens,
   type LensOptions,
 } from '../glisse';
 
@@ -118,11 +113,17 @@ function attach(
     at: number;
   } | null = null;
   const state = { center: 0, width: 0, lift: 0 };
-  // through the lifted lens the labels in full colour stand in for the tint, refracted
-  const refraction = createLens(lens, lensed, options, labels);
-  // on a light page the lifted lens also bends what's behind it, where the browser can
-  const backdrop = bendsBackdrop && refractsBackdrop() ? createBackdropLens(lens, options) : null;
+  // the lenses come with the rest of Glisse, once the page is used: the selection moves and lifts before then.
+  // Through the lifted lens the labels in full colour stand in for the tint, refracted; on a light page the lifted
+  // lens also bends what's behind it, where the browser can
+  let refraction: Lens | null = null;
+  let backdrop: BackdropLens | null = null;
   let lensing = false;
+  const unwait = whenEngine((engine) => {
+    refraction = engine.createLens(lens, lensed, options, labels);
+    backdrop = bendsBackdrop && refractsBackdrop() ? engine.createBackdropLens(lens, options) : null;
+    if (lensing) refraction.setActive(true);
+  });
 
   const slot = (index: number) => slots[clamp(index, 0, slots.length - 1)] ?? { center: 0, width: 0 };
   const widthOf = (index: number) => Math.max(0, slot(index).width - 2 * inset);
@@ -174,7 +175,7 @@ function attach(
     if (lift > 0.01 !== lensing) {
       lensing = lift > 0.01;
       bar.toggleAttribute('data-lensing', lensing);
-      refraction.setActive(lensing);
+      refraction?.setActive(lensing);
     }
     // the bend grows as the lens lifts and fades as it settles, never switching on or off at a visible strength
     const amount = clamp(lift, 0, 1);
@@ -182,7 +183,7 @@ function attach(
     lens.style.setProperty('--lg-rest', String(clamp(1 - lift / UNDER, 0, 1)));
     lens.style.setProperty('--lg-under', String(under));
     bar.toggleAttribute('data-under', lift > UNDER);
-    refraction.update(amount);
+    refraction?.update(amount);
     backdrop?.update(under);
   };
 
@@ -416,7 +417,12 @@ function attach(
   for (const tab of tabs) observer.observe(tab);
   sync();
 
-  const ready = ahead ? rehearse(bar, options, bendsBackdrop, () => (gesture ? -1 : active)) : () => undefined;
+  let ready: () => void = () => undefined;
+  const unrehearse = ahead
+    ? whenEngine((engine) => {
+        ready = rehearse(engine, bar, options, bendsBackdrop, () => (gesture ? -1 : active));
+      })
+    : () => undefined;
 
   return {
     hold(amount) {
@@ -429,12 +435,14 @@ function attach(
       lift.set(amount, true);
     },
     destroy() {
+      unrehearse();
       ready();
       cancelAnimationFrame(settleFrame);
       center.stop();
       width.stop();
       lift.stop();
-      refraction.destroy();
+      unwait();
+      refraction?.destroy();
       backdrop?.destroy();
       observer.disconnect();
       bar.style.removeProperty('touch-action');
@@ -462,7 +470,13 @@ const STEPS = 20;
  * with on first drawing it, and a press would wait while it did. While the page is idle, a copy of the bar, all but
  * transparent and out of reach, lifts its selection once, a step each frame the page can spare, and is gone.
  */
-function rehearse(bar: HTMLElement, options: LensOptions, bendsBackdrop: boolean, selected: () => number): () => void {
+function rehearse(
+  { quiet, unseen, understudy, refractSelection, idleFrame, rehearsing, kindOf }: Engine,
+  bar: HTMLElement,
+  options: LensOptions,
+  bendsBackdrop: boolean,
+  selected: () => number,
+): () => void {
   let copy: HTMLElement | null = null;
   let instance: Controller | null = null;
   let unfit: (() => void) | null = null;
@@ -676,9 +690,9 @@ export function SelectionParts({
   const lens = useRef<HTMLSpanElement>(null);
   const signature = faces.map((face) => face.value).join('\n');
 
-  useRefraction(glass);
+  useBend(glass);
   // the lens bends what's behind it where the browser can: the tab bar's with its own lens, in attach
-  useRefraction(lens, true, segmented);
+  useBend(lens, true, segmented);
 
   useEffect(() => {
     const parts = bar.current && partsOf(bar.current);

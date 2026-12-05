@@ -9,8 +9,7 @@ import {
 } from "react";
 
 import { cx } from "./internal/cx";
-import { usePress } from "./internal/press";
-import { useRefraction } from "./internal/refraction";
+import { useBend, useGlassPress } from "./load";
 
 export interface GlassProps extends HTMLAttributes<HTMLDivElement> {
   /**
@@ -36,8 +35,8 @@ export const Glass: ForwardRefExoticComponent<GlassProps & RefAttributes<HTMLDiv
 >(function Glass({ variant, interactive = false, tint, className, style, ...props }, forwardedRef) {
   const ref = useRef<HTMLDivElement>(null);
   useImperativeHandle(forwardedRef, () => ref.current!);
-  usePress(ref, interactive);
-  useRefraction(ref);
+  useGlassPress(ref, interactive);
+  useBend(ref);
   return (
     <div
       ref={ref}
