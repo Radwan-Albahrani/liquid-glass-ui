@@ -32,9 +32,35 @@ const paths: Record<string, string> = {
   alert: 'M12 3l9.5 17h-19zM12 10v4M12 17h.01',
   disk: 'M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0zM4 6v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
   photo: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01',
+  chat: 'M4 5h16v11H9l-5 4z',
+  terminal: 'M4 5h16v14H4zM7.5 9.5l3 2.5-3 2.5M12.5 15h4',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  globe:
+    'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  bolt: 'M13 3L5 13.5h6L10 21l8-10.5h-6z',
+  pause: 'M8 5v14M16 5v14',
+  play: 'M7 5l12 7-12 7z',
+  restart: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5',
+  key: 'M8 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 12h9M18 12v3M21 12v2',
+  board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
+  hash: 'M5 9h15M4 15h15M10 4L8 20M16 4l-2 16',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  send: 'M4 12l16-8-6 16-3-7z',
+  undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4',
+  sparkle: 'M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6zM19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z',
+  shield: 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z',
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  command: 'M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z',
+  branch: 'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',
+  keyboardDown: 'M3 4h18v10H3zM7 8h.01M11 8h.01M15 8h.01M8 11h8M9 18l3 3 3-3',
 };
 
 export type IconName = keyof typeof paths;
+
+/** Whether a name from data (a server, a config) is one of the kit's glyphs. */
+export const isIconName = (name: string): name is IconName => Object.hasOwn(paths, name);
 
 export function Icon({ name, size, ...props }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
   const dots = name === 'more';

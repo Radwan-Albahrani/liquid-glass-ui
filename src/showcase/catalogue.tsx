@@ -73,6 +73,16 @@ import {
   Textarea,
   toast,
   Tooltip,
+  CommandPalette,
+  EmptyState,
+  Group,
+  PaletteGroup,
+  PaletteItem,
+  SkeletonRows,
+  SplitView,
+  Status,
+  SwitchRow,
+  Tile,
 } from '../index';
 import { colors, radius, space, text } from '../tokens/tokens.stylex';
 import { DockedSearchDemo, NavigationDemo, SearchDemo } from './navigation';
@@ -277,6 +287,15 @@ export const ENTRIES: Entry[] = [
     ),
   },
   { id: 'segmented', title: 'Segmented control', parts: 'segmented-control', render: () => <SegmentedDemo /> },
+  { id: 'settings', title: 'Grouped lists', parts: 'Group, Row, SwitchRow, swipe', render: () => <SettingsDemo /> },
+  {
+    id: 'states',
+    title: 'States and feedback',
+    parts: 'Status, Count, Button states, EmptyState, SkeletonRows',
+    render: () => <StatesDemo />,
+  },
+  { id: 'palette', title: 'Command palette', parts: 'command (combobox and listbox)', render: () => <PaletteDemo /> },
+  { id: 'split-view', title: 'Split view', parts: 'SplitView', render: () => <SplitDemo /> },
   {
     id: 'tabs',
     title: 'Tabs',
@@ -572,6 +591,147 @@ export const ENTRIES: Entry[] = [
     ),
   },
 ];
+
+function SettingsDemo() {
+  const [on, setOn] = useState(true);
+  return (
+    <div {...stylex.props(styles.stack, styles.narrow)}>
+      <Group header="Notifications" footer="A footnote explains the group in one or two lines.">
+        <SwitchRow
+          icon={
+            <Tile>
+              <Icon name="bell" />
+            </Tile>
+          }
+          title="Approvals"
+          detail="Each one asks before it goes"
+          checked={on}
+          onCheckedChange={setOn}
+        />
+        <Row
+          icon={
+            <Tile tone="warn">
+              <Icon name="clock" />
+            </Tile>
+          }
+          title="Quiet hours"
+          value="22:00–07:00"
+          chevron
+          swipe={{
+            trailing: [{ label: 'Later', icon: <Icon name="clock" />, tone: 'warn', onAction: () => toast('Moved to later') }],
+          }}
+        />
+        <Row title="Syncing" loading />
+        <Row variant="destructive" title="Turn all off" />
+      </Group>
+      <p {...stylex.props(styles.note)}>On a phone, swipe the second row left.</p>
+    </div>
+  );
+}
+
+function StatesDemo() {
+  return (
+    <div {...stylex.props(styles.stack, styles.narrow)}>
+      <div {...stylex.props(styles.row)}>
+        <Status tone="ok">Healthy</Status>
+        <Status tone="info" live>
+          Working
+        </Status>
+        <Status tone="warn" toned>
+          Needs you
+        </Status>
+        <Status tone="bad">Offline</Status>
+        <Count n={3} capsule label="3 waiting" />
+      </div>
+      <div {...stylex.props(styles.row)}>
+        <Button variant="filled">Send</Button>
+        <Button variant="gray">Change…</Button>
+        <Button variant="destructive">Decline</Button>
+        <Button variant="filled" loading>
+          Send
+        </Button>
+      </div>
+      <Card>
+        <EmptyState icon={<Icon name="check" />} tone="ok" title="You're all caught up">
+          New asks show up here.
+        </EmptyState>
+      </Card>
+      <SkeletonRows count={3} />
+    </div>
+  );
+}
+
+function PaletteDemo() {
+  const [open, setOpen] = useState(false);
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <div {...stage}>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        <Icon name="search" /> Search or run…
+      </Button>
+      <CommandPalette open={open} onOpenChange={setOpen} label="Search or run">
+        <PaletteGroup label="Go to">
+          <PaletteItem value="inbox" title="Inbox" icon={<Icon name="inbox" />} onSelect={close} />
+          <PaletteItem value="people" title="People" icon={<Icon name="people" />} onSelect={close} />
+        </PaletteGroup>
+        <PaletteGroup label="Make">
+          <PaletteItem
+            value="new task"
+            title="New task"
+            icon={<Icon name="plus" />}
+            onSelect={() => {
+              close();
+              toast('Task added');
+            }}
+          />
+        </PaletteGroup>
+      </CommandPalette>
+    </div>
+  );
+}
+
+function SplitDemo() {
+  const items = ['Send invoice #2041?', 'Reply to Robin', 'Approve the release'];
+  const [picked, setPicked] = useState(items[0] ?? '');
+  return (
+    <SplitView
+      aria-label="Requests"
+      open
+      list={
+        <List aria-label="Requests">
+          {items.map((t) => (
+            <Row
+              key={t}
+              title={t}
+              aria-current={t === picked ? 'true' : undefined}
+              render={
+                <button
+                  type="button"
+                  aria-label={t}
+                  onClick={() => {
+                    setPicked(t);
+                  }}
+                />
+              }
+            />
+          ))}
+        </List>
+      }
+      detail={
+        <Card>
+          <CardTitle>{picked}</CardTitle>
+          <CardText>The open item, beside its list on a desktop; on a phone it takes the screen.</CardText>
+        </Card>
+      }
+    />
+  );
+}
 
 function Choices() {
   const [chips, setChips] = useState<string[]>(['open']);

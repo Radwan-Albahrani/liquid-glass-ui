@@ -5,7 +5,27 @@ import type { ReactNode } from 'react';
 import { easing } from '../tokens/motion.stylex';
 import { colors, font, media, space, text } from '../tokens/tokens.stylex';
 
+const spin = stylex.keyframes({ to: { transform: 'rotate(1turn)' } });
+
 const styles = stylex.create({
+  // iOS's activity indicator, as a ring with a gap: one rotating element, transform only
+  spinner: {
+    display: 'inline-block',
+    flexShrink: 0,
+    boxSizing: 'border-box',
+    width: '1em',
+    height: '1em',
+    borderRadius: 999,
+    borderWidth: 2,
+    borderStyle: 'solid',
+    borderColor: 'currentColor',
+    borderTopColor: 'transparent',
+    opacity: 0.7,
+    animationName: spin,
+    animationDuration: { default: '0.8s', [media.still]: '2.4s' },
+    animationTimingFunction: 'linear',
+    animationIterationCount: 'infinite',
+  },
   root: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: space.sm, minWidth: 0 },
   label: { fontSize: text.footnote, color: colors.muted },
   value: { fontSize: text.footnote, color: colors.muted, fontVariantNumeric: 'tabular-nums', fontFamily: font.sans },
@@ -34,6 +54,18 @@ const styles = stylex.create({
   warn: { backgroundColor: colors.warn },
   bad: { backgroundColor: colors.bad },
 });
+
+/** Something is working with no amount to show. Name it with `label` when nothing around it says what. */
+export function Spinner({ label }: { label?: string }) {
+  return (
+    <span
+      role={label ? 'status' : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      {...stylex.props(styles.spinner)}
+    />
+  );
+}
 
 /** How far a task has got (UI SDK's progress). `value` null means under way, amount unknown. */
 export function Progress({ value, label }: { value: number | null; label: ReactNode }) {

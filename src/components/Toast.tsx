@@ -11,7 +11,7 @@ import {
   type ToastRegionProps,
 } from '@ui-sdk/react/toast';
 import { easing } from '../tokens/motion.stylex';
-import { font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
+import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { buttonLook } from './Button';
 import { GlassLayer, glassHost } from './Glass';
 import { Icon } from './Icon';
@@ -75,6 +75,10 @@ const styles = stylex.create({
     transitionDuration: '200ms',
     opacity: { default: 1, [stylex.when.ancestor(':is(:not([data-front]):not([data-expanded]))')]: 0 },
   },
+  solid: {
+    backgroundColor: colors.raised,
+    boxShadow: `0 0 0 0.5px ${colors.separator}, 0 10px 30px rgb(0 0 0 / 0.22)`,
+  },
   icon: { flexShrink: 0, display: 'inline-flex', fontSize: text.title3 },
   body: { minWidth: 0, flexGrow: 1, display: 'grid', gap: 2 },
   title: { fontSize: text.subhead, fontWeight: 600, color: glass.fg },
@@ -85,13 +89,19 @@ const styles = stylex.create({
 
 export { createToaster, toast };
 
-/** Place once near the root. Toasts are glass capsules that drop in from the top on phones and stack. */
-export function Toaster(props: Omit<ToastRegionProps, 'children'>) {
+/**
+ * Place once near the root. Toasts are glass capsules that drop in from the top on phones and stack; `solid` ones
+ * are raised panels with no backdrop filter, for a screen whose glass budget is spent.
+ */
+export function Toaster({ material = 'glass', ...props }: Omit<ToastRegionProps, 'children'> & { material?: 'glass' | 'solid' }) {
+  const solid = material === 'solid';
   return (
     <ToastRegion side="top" align="center" maxVisible={3} {...props} {...stylex.props(styles.region)}>
       {(item) => (
-        <ToastPart {...stylex.props(stylex.defaultMarker(), glassHost, styles.toast, styles.enter)}>
-          <GlassLayer weight="thick" />
+        <ToastPart
+          {...stylex.props(stylex.defaultMarker(), !solid && glassHost, styles.toast, styles.enter, solid && styles.solid)}
+        >
+          {!solid && <GlassLayer weight="thick" />}
           {item.type === 'success' && (
             <span {...stylex.props(styles.icon, styles.ok, styles.tucked)}>
               <Icon name="check" />

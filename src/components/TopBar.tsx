@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { springs } from '../motion/presets';
 import { createSpring, reducedMotion, springEasing, type Spring } from '../motion/spring';
-import { colors, font, glass, media, space, text } from '../tokens/tokens.stylex';
+import { colors, font, glass, media, space, text, type } from '../tokens/tokens.stylex';
 import { Button, type ButtonProps } from './Button';
 import { Icon } from './Icon';
 import { merge } from './merge';
@@ -63,7 +63,8 @@ const styles = stylex.create({
     paddingTop: space.xs,
     paddingBottom: space.md,
     fontFamily: font.display,
-    fontSize: text.large,
+    // 34 on a phone, 28 on a desktop (the type scale's large title)
+    fontSize: type.largeTitle,
     lineHeight: 1.2,
     fontWeight: 700,
     letterSpacing: '0.011em',
@@ -94,18 +95,18 @@ const styles = stylex.create({
   top: { top: 0, height: 'calc(env(safe-area-inset-top) + 96px)' },
   bottom: { bottom: 0, height: 'calc(env(safe-area-inset-bottom) + 88px)' },
   desktopTop: { height: { default: 'calc(env(safe-area-inset-top) + 96px)', [media.desktop]: 76 } },
-  band: (blur: string, mask: string) => ({
+  band: (mask: string) => ({
     position: 'absolute',
     inset: 0,
-    backdropFilter: blur,
+    backdropFilter: 'blur(8px)',
     maskImage: mask,
     WebkitMaskImage: mask,
     opacity: 0,
   }),
+  // no blur where transparency is turned down: the wash alone, a little stronger
+  noBlur: { display: { default: null, [media.clear]: 'none' } },
   tint: (gradient: string) => ({ position: 'absolute', inset: 0, backgroundImage: gradient, opacity: 0 }),
 });
-
-const BLURS = [1, 2, 4, 8, 16];
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -414,34 +415,39 @@ export function TopBar({
 }
 
 /**
- * Progressive blur along a screen edge: stacked backdrop blurs, each masked to a band, strongest at the edge, over
- * a soft wash of the page colour. It fades in only once content is under it. Blur radii never animate.
+ * The edge effect along a screen edge, as iOS 26 fades content under its bars: one backdrop blur whose mask fades
+ * it out away from the edge, over a soft wash of the page colour. It fades in only once content is under it.
+ * `blur={false}` keeps the wash alone, with no backdrop filter at all: the cheapest edge, for long lists on phones.
+ * (It was five stacked blurs of 1 to 16px; one masked blur reads the same at a fifth of the compositing.)
  */
 export function ScrollEdge({
   side,
   scroller,
   color = colors.bg,
+  blur = true,
 }: {
   side: 'top' | 'bottom';
   scroller: RefObject<HTMLElement | null> | 'window';
   /** The colour the edge washes toward: the page behind. */
   color?: string;
+  blur?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const shownNow = useRef(-1);
   useScrollFrame(scroller, (top, room) => {
-    const shown = side === 'top' ? smooth(0, 40, top) : smooth(0, 40, room);
+    const shown = Math.round((side === 'top' ? smooth(0, 40, top) : smooth(0, 40, room)) * 100) / 100;
+    if (shown === shownNow.current) return;
+    shownNow.current = shown;
+    // on each layer, not the root: an opacity on the root would cut the blur off from what is behind it
     for (const layer of root.current?.children ?? []) (layer as HTMLElement).style.opacity = String(shown);
   });
-  const toward = side === 'top' ? 'to top' : 'to bottom';
-  const step = 100 / (BLURS.length + 1);
-  const gradient = `linear-gradient(${side === 'top' ? 'to bottom' : 'to top'}, color-mix(in srgb, ${color} 90%, transparent), color-mix(in srgb, ${color} 55%, transparent) 50%, transparent)`;
+  const toward = side === 'top' ? 'to bottom' : 'to top';
+  const mask = `linear-gradient(${toward}, #000 0%, #000 35%, transparent 100%)`;
+  const wash = blur ? [90, 55] : [94, 70];
+  const gradient = `linear-gradient(${toward}, color-mix(in srgb, ${color} ${wash[0]}%, transparent), color-mix(in srgb, ${color} ${wash[1]}%, transparent) 50%, transparent)`;
   return (
     <div ref={root} aria-hidden {...stylex.props(styles.edge, side === 'top' ? [styles.top, styles.desktopTop] : styles.bottom)}>
-      {BLURS.map((b, i) => {
-        const last = i === BLURS.length - 1;
-        const mask = `linear-gradient(${toward}, transparent ${i * step}%, #000 ${(i + 1) * step}%, #000 ${(i + 2) * step}%, ${last ? '#000' : 'transparent'} ${last ? 100 : (i + 3) * step}%)`;
-        return <div key={b} {...stylex.props(styles.band(`blur(${b}px)`, mask))} />;
-      })}
+      {blur && <div {...stylex.props(styles.band(mask), styles.noBlur)} />}
       <div {...stylex.props(styles.tint(gradient))} />
     </div>
   );

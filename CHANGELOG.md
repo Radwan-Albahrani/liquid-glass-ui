@@ -2,6 +2,43 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [Unreleased] (0.3.0)
+
+### Added
+
+- A design system: `DESIGN.md` sets the foundations (colour roles, type scale, a 4-pt spacing scale, radii, glass
+  levels, motion, layers, the breakpoint, touch targets), when to use each component, and the patterns that keep an
+  app consistent (row or card, one primary action, a text budget, controls at the end of their row, the four states
+  of a list, copy).
+- Tokens: `size` (touch target, row heights, tile, avatar, row inset; denser on a desktop), `type` (the type scale by
+  role), `duration` (quick, base, slow; 0 under reduced motion), `layer` (z-order), `space.giant`, `radius.tile`,
+  `media.clear` (reduced transparency), and the colours `okFill`, `warnFill`, `infoFill`, `tileFill`, `separator`.
+- Grouped lists: `Group` (header, list, footnote), `GroupHeader`, `Footnote`, `Tile`, and `Row` rebuilt as an inset
+  grouped row (leading tile, title over one detail line, a value, control or chevron at the end, `action` and
+  `destructive` variants, `loading`, `wrap`) with `swipe` shortcuts (`SwipeRow`: spring-settled, one open at a time,
+  hidden from assistive technology, since the same action must exist elsewhere). `SwitchRow` is a switch named by its
+  row.
+- `Status` (a dot and a word; `toned`, `live`), a capsule `Count` with a label, `Spinner`, `SkeletonRows`,
+  `EmptyState`.
+- `Button` variants `gray` and `destructive`, and `loading` (a spinner over the kept label; still named, `aria-busy`).
+- `CommandPalette` (`PaletteGroup`, `PaletteItem`): search and actions in one solid dialog.
+- `SplitView`: a list and its open item side by side from 900 px, one at a time below.
+- `KeyboardToolbar` and `useKeyboardUp`: a glass toolbar that rides on the on-screen keyboard (or always shows), and
+  follows a sheet springing in until it rests.
+- Icons: chat, terminal, folder, globe, link, bolt, pause, play, restart, key, board, hash, person, edit, send, undo,
+  sparkle, shield, server, command, branch, keyboardDown; `isIconName` tells a kit glyph from a name in data.
+- `Sheet` and `Toaster` take `material="solid"`, for sheets and toasts that cover glass (glass is never stacked).
+- Catalogue entries: grouped lists, states and feedback, command palette, split view. Tests: `parts.test.tsx`.
+
+### Changed
+
+- `ScrollEdge` is one masked backdrop blur over a wash instead of five stacked blurs (1 to 16 px), takes
+  `blur={false}` for a wash alone, drops the blur under reduced transparency, and writes its opacity only when it
+  changes. On an app's phone pages this took the edges from 5 to 10 blurred bands on screen to 1 (top) and none
+  (bottom).
+- The large title follows the type scale: 34 on a phone, 28 on a desktop.
+- A row's value gives way to its label: at most 34% of the viewport, ellipsized.
+
 ## [0.2.9] - 2026-12-05
 
 ### Fixed

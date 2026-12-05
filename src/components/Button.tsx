@@ -4,8 +4,14 @@ import { useMemo, type ComponentProps, type CSSProperties, type ReactNode, type 
 import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { GlassLayer, glassHost, pressable, pressRef } from './Glass';
 import { merge } from './merge';
+import { Spinner } from './Progress';
 
-export type ButtonVariant = 'glass' | 'circle' | 'filled' | 'tinted' | 'plain' | 'danger';
+/**
+ * filled: the one primary action of a screen. gray: a secondary action beside it. tinted: an accent action that
+ * isn't the primary. plain: a text button; destructive: one in red (Decline). danger: a filled button that
+ * destroys. glass and circle: controls floating over content.
+ */
+export type ButtonVariant = 'glass' | 'circle' | 'filled' | 'gray' | 'tinted' | 'plain' | 'destructive' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
 const styles = stylex.create({
@@ -53,9 +59,29 @@ const styles = stylex.create({
     backgroundColor: { default: colors.accentSoft, ':hover': colors.hover, ':is([data-pressed])': colors.press },
     color: colors.accent,
   },
+  gray: {
+    backgroundColor: colors.idleSoft,
+    color: colors.fg,
+    filter: { default: 'none', ':hover': 'brightness(0.97)', ':is([data-pressed])': 'brightness(0.9)' },
+  },
+  // working: the label stays for its width, hidden under a spinner
+  loading: { position: 'relative', pointerEvents: 'none' },
+  // transparent, not hidden: the label stays the button's name for assistive technology
+  hiddenLabel: { display: 'contents', color: 'transparent' },
+  loadingMark: {
+    position: 'absolute',
+    inset: 0,
+    display: 'grid',
+    placeItems: 'center',
+  },
   plain: {
     backgroundColor: { default: 'transparent', ':hover': colors.hover, ':is([data-pressed])': colors.press },
     color: colors.accent,
+  },
+  // a text button that ends or refuses something (Decline): red, no fill
+  destructive: {
+    backgroundColor: { default: 'transparent', ':hover': colors.hover, ':is([data-pressed])': colors.press },
+    color: colors.bad,
   },
   danger: {
     backgroundColor: colors.badFill,
@@ -121,6 +147,8 @@ export type ButtonProps = Omit<ComponentProps<typeof Root>, 'children'> & {
   size?: ButtonSize;
   /** No glass of its own: for buttons sitting on a glass toolbar or sheet. */
   bare?: boolean;
+  /** Working: a spinner over the label (kept for its width), and presses wait. */
+  loading?: boolean;
   children?: ReactNode;
 };
 
@@ -155,13 +183,38 @@ export function usePressRef<T extends HTMLElement>(
 }
 
 /** A button: a glass pill or circle over content, a filled or tinted one in it. Name an icon-only one with aria-label. */
-export function Button({ variant = 'glass', size = 'md', bare, children, className, style, ref, ...props }: ButtonProps) {
-  const look = buttonLook({ variant, size, bare });
+export function Button({
+  variant = 'glass',
+  size = 'md',
+  bare,
+  loading,
+  children,
+  className,
+  style,
+  ref,
+  ...props
+}: ButtonProps) {
+  const look = buttonLook({ variant, size, bare, extra: loading ? styles.loading : undefined });
   // a bare button is part of its toolbar's glass: it lights while held, the glass around it presses
   return (
-    <Root {...look} {...props} ref={usePressRef(bare ? undefined : pressRef, ref)} {...merge(look, { className, style })}>
+    <Root
+      {...look}
+      {...props}
+      aria-busy={loading ? true : undefined}
+      ref={usePressRef(bare ? undefined : pressRef, ref)}
+      {...merge(look, { className, style })}
+    >
       <ButtonFace variant={variant} bare={bare}>
-        {children}
+        {loading ? (
+          <>
+            <span {...stylex.props(styles.hiddenLabel)}>{children}</span>
+            <span {...stylex.props(styles.loadingMark)}>
+              <Spinner />
+            </span>
+          </>
+        ) : (
+          children
+        )}
       </ButtonFace>
     </Root>
   );

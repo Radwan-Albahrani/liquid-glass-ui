@@ -48,6 +48,12 @@ const styles = stylex.create({
     color: glass.fg,
     overflow: 'hidden',
   },
+  solid: {
+    position: 'relative',
+    backgroundColor: colors.raised,
+    color: colors.fg,
+    boxShadow: `0 0 0 0.5px ${colors.separator}, 0 -6px 30px rgb(0 0 0 / 0.18)`,
+  },
   grabber: {
     flexShrink: 0,
     alignSelf: 'center',
@@ -126,22 +132,30 @@ export function SheetTrigger({ variant = 'glass', size, className, style, childr
 export type SheetContentProps = Omit<ComponentProps<typeof ContentPart>, 'children'> & {
   /** The name of the resize handle, for screen readers. */
   handleLabel?: string;
+  /** `solid`: an opaque sheet with no backdrop filter, for a form or a long list (cheaper on a phone). */
+  material?: 'glass' | 'solid';
   children?: ReactNode;
 };
 
 export function SheetContent({
   handleLabel = 'Resize',
   initialFocus = 'content',
+  material = 'glass',
   className,
   style,
   children,
   ...props
 }: SheetContentProps) {
+  const solid = material === 'solid';
   return (
     <>
       <DrawerBackdrop {...stylex.props(styles.backdrop)} />
-      <ContentPart initialFocus={initialFocus} {...props} {...merge(stylex.props(glassHost, styles.sheet), { className, style })}>
-        <GlassLayer weight="thick" />
+      <ContentPart
+        initialFocus={initialFocus}
+        {...props}
+        {...merge(stylex.props(!solid && glassHost, styles.sheet, solid && styles.solid), { className, style })}
+      >
+        {!solid && <GlassLayer weight="thick" />}
         <DrawerHandle aria-label={handleLabel} {...stylex.props(styles.grabber)} />
         <div {...stylex.props(styles.body)}>{children}</div>
       </ContentPart>
