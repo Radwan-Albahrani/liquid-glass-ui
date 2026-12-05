@@ -183,3 +183,21 @@ describe('layout', () => {
     expect(within(bar).getByRole('button', { name: 'Board' })).toBeInTheDocument();
   });
 });
+
+describe('Row accessory', () => {
+  it('keeps a pressable row’s control outside its press target', () => {
+    render(
+      <Group>
+        <Row
+          title="Fix the date picker"
+          render={<button type="button" aria-label="Fix the date picker" />}
+          accessory={<button type="button">Actions</button>}
+        />
+      </Group>,
+    );
+    const row = screen.getByRole('button', { name: 'Fix the date picker' });
+    const actions = screen.getByRole('button', { name: 'Actions' });
+    expect(row.contains(actions)).toBe(false);
+    expect(row.closest('li')?.contains(actions)).toBe(true);
+  });
+});

@@ -83,7 +83,17 @@ const styles = stylex.create({
     },
   },
   two: { minHeight: size.rowTwo },
-  item: { display: 'grid', minWidth: 0 },
+  item: { position: 'relative', display: 'grid', minWidth: 0 },
+  // room at the end for the accessory, which sits over the row outside its press target
+  withAccessory: { paddingInlineEnd: `calc(${space.xl} + ${size.touch} + ${space.sm})` },
+  accessory: {
+    position: 'absolute',
+    insetBlock: 0,
+    insetInlineEnd: space.lg,
+    zIndex: 1,
+    display: 'flex',
+    alignItems: 'center',
+  },
   // the last row's hairline would be the group's edge: none, whether or not the row says it is last
   autoLast: { '::after': { display: { default: 'block', ':is(li:last-child > *)': 'none' } } },
   lastRow: { '::after': { display: 'none' } },
@@ -204,8 +214,10 @@ export type RowProps = Omit<PartProps<'div'>, 'title'> & {
   detail?: ReactNode;
   /** A value shown at the trailing edge, in secondary text. */
   value?: ReactNode;
-  /** Anything else at the trailing edge (a switch, a count, a button). */
+  /** Anything else at the trailing edge (a switch, a count); inside the row's press target when it has one. */
   trailing?: ReactNode;
+  /** A control at the very end, outside the row's press target: the ••• of a row that opens something. */
+  accessory?: ReactNode;
   /** A chevron at the trailing edge: the row opens a page. */
   chevron?: boolean;
   /** `action` is a row that does something (accent text, no chevron); `destructive` is red, centred, last. */
@@ -231,6 +243,7 @@ export function Row({
   detail,
   value,
   trailing,
+  accessory,
   chevron,
   variant = 'default',
   disabled,
@@ -261,6 +274,7 @@ export function Row({
           !!icon && styles.inset,
           disabled && styles.disabled,
           centred && styles.centred,
+          accessory != null && styles.withAccessory,
         ),
         { className, style },
       ),
@@ -294,6 +308,7 @@ export function Row({
       ) : (
         row
       )}
+      {accessory != null && <span {...stylex.props(styles.accessory)}>{accessory}</span>}
     </li>
   );
 }
