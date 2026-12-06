@@ -18,20 +18,18 @@ import {
 } from '@ui-sdk/react/dialog';
 import type { ComponentProps, ReactNode } from 'react';
 import { easing } from '../tokens/motion.stylex';
-import { colors, font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
+import { font, glass, media, radius, space, text } from '../tokens/tokens.stylex';
 import { buttonLook, ButtonFace, usePressRef, type ButtonSize, type ButtonVariant } from './Button';
 import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { popupMotion } from './Menu';
+import { backdrop } from './backdrop';
 import { merge } from './merge';
 
 const fading = ':is([data-starting-style], [data-ending-style])';
 
 const styles = stylex.create({
   backdrop: {
-    position: 'fixed',
-    inset: 0,
-    backgroundColor: colors.scrim,
     transitionProperty: 'opacity',
     transitionDuration: { default: '220ms', [media.still]: '0s' },
     opacity: { default: 1, [fading]: 0 },
@@ -95,7 +93,7 @@ export function DialogContent({
   const own = stylex.props(stylex.defaultMarker(), glassHost, styles.popup, styles.zoom);
   return (
     <>
-      <DialogBackdrop {...stylex.props(styles.backdrop)} />
+      <DialogBackdrop {...stylex.props(backdrop.dim, styles.backdrop)} />
       <ContentPart {...props} {...merge(own, { className, style })}>
         <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
           <GlassLayer weight="thick" flat />
@@ -170,7 +168,7 @@ export function ConfirmDialog({
         if (!o) onAnswer(details.returnValue === 'confirm');
       }}
     >
-      <AlertDialogBackdrop {...stylex.props(styles.backdrop)} />
+      <AlertDialogBackdrop {...stylex.props(backdrop.dim, styles.backdrop)} />
       <AlertDialogContent {...own}>
         <span {...stylex.props(popupMotion.layer, popupMotion.wrap)}>
           <GlassLayer weight="thick" flat />

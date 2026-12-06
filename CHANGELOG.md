@@ -62,6 +62,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - `TopBar` keeps room for its leading and trailing buttons on a narrow phone (a back button and two actions at
   320 px): the centred title is cut short instead of the actions spilling past the screen's edge.
 - `Progress` cuts a long label short instead of running it into the percentage.
+- A tap right after a `Sheet`, `Dialog`, `AlertDialog` or `CommandPalette` starts closing reaches the page: UI SDK
+  swallowed a press inside a closing backdrop's box, so in WebKit and Chromium a quick second tap (Cancel, then the
+  button behind) did nothing. A closing backdrop is now an empty box whose dim is a shadow round it.
 
 ## [0.2.9] - 2026-12-05
 

@@ -12,16 +12,14 @@ import {
 import { Dialog, DialogBackdrop, DialogContent } from '@ui-sdk/react/dialog';
 import type { ComponentProps, ReactNode } from 'react';
 import { colors, duration, font, layer, media, radius, size, space, text, type } from '../tokens/tokens.stylex';
+import { backdrop } from './backdrop';
 import { Icon } from './Icon';
 
 const fading = ':is([data-starting-style], [data-ending-style])';
 
 const styles = stylex.create({
   backdrop: {
-    position: 'fixed',
-    inset: 0,
     zIndex: layer.palette,
-    backgroundColor: colors.scrim,
     transitionProperty: 'opacity',
     transitionDuration: duration.base,
     opacity: { default: 1, [fading]: 0 },
@@ -164,7 +162,7 @@ export function CommandPalette({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogBackdrop {...stylex.props(styles.backdrop)} />
+      <DialogBackdrop {...stylex.props(backdrop.dim, styles.backdrop)} />
       <DialogContent aria-label={label} {...stylex.props(styles.panel)}>
         <Command {...command} {...stylex.props(styles.command)}>
           <div {...stylex.props(styles.field)}>
