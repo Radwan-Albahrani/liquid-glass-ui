@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
-## [Unreleased] (0.3.0)
+## [0.3.0] - 2026-12-06
 
 ### Added
 
@@ -216,6 +216,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.3.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.0
 [0.2.9]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.9
 [0.2.8]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.8
 [0.2.7]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.7
