@@ -1,7 +1,7 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { CheckboxRow, ChipGroup, RadioGroup, RadioRow } from './Choice';
 import { ConfirmDialog } from './Dialog';
@@ -117,6 +117,95 @@ describe('TabBar', () => {
     const lensed = container.querySelector('.lg-tab-lensed');
     expect(lensed?.querySelectorAll('[data-badge]')).toHaveLength(3);
     expect(container.querySelector('.lg-tab-tint')?.querySelectorAll('[data-badge]')).toHaveLength(3);
+  });
+
+  describe('chosen by a finger', () => {
+    // jsdom lays nothing out: a bar 300px wide at the foot of a phone, its three tabs 100px each
+    const BAR = { left: 0, right: 300, top: 700, bottom: 762 };
+    const rect = ({ left, right, top, bottom }: typeof BAR) =>
+      ({ left, right, top, bottom, x: left, y: top, width: right - left, height: bottom - top }) as DOMRect;
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const bar = (changed: (value: string | null, details: unknown) => void) => {
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        if (this instanceof HTMLElement && 'ready' in this.dataset) return rect(BAR);
+        const tab = this.closest('.lg-tab');
+        const tabs = tab?.parentElement ? [...tab.parentElement.querySelectorAll(':scope > .lg-tab')] : [];
+        const at = tab ? tabs.indexOf(tab) : -1;
+        return at < 0 ? rect({ left: 0, right: 0, top: 0, bottom: 0 }) : rect({ ...BAR, left: at * 100, right: at * 100 + 100 });
+      });
+      render(
+        <TabBar aria-label="Places" defaultValue="home" onValueChange={changed}>
+          <TabBarItem value="home" icon={<svg />}>
+            Home
+          </TabBarItem>
+          <TabBarItem value="agents" icon={<svg />}>
+            Agents
+          </TabBarItem>
+          <TabBarItem value="search" icon={<svg />}>
+            Search
+          </TabBarItem>
+        </TabBar>,
+      );
+      const list = screen.getByRole('tablist', { name: 'Places' });
+      return { list, tab: (name: string) => within(list).getByRole('tab', { name }) };
+    };
+    const finger = { pointerId: 1, isPrimary: true, button: 0, pointerType: 'touch' };
+    const down = (on: Element, clientX: number, clientY: number) => fireEvent.pointerDown(on, { ...finger, clientX, clientY });
+    const move = (clientX: number, clientY: number) => fireEvent.pointerMove(document.body, { ...finger, clientX, clientY });
+    const up = (clientX: number, clientY: number) => fireEvent.pointerUp(document.body, { ...finger, clientX, clientY });
+
+    it('chooses the tab a tap lands on', () => {
+      const changed = vi.fn<(value: string | null, details: unknown) => void>();
+      const { tab } = bar(changed);
+      down(tab('Search'), 250, 730);
+      move(252, 732);
+      up(252, 732);
+      expect(changed).toHaveBeenLastCalledWith('search', expect.anything());
+    });
+
+    it('chooses the tab a slide along the bar ends on', () => {
+      const changed = vi.fn<(value: string | null, details: unknown) => void>();
+      const { list, tab } = bar(changed);
+      down(tab('Home'), 50, 730);
+      move(80, 734);
+      expect(list).toHaveAttribute('data-lifted');
+      move(160, 726);
+      up(160, 726);
+      expect(changed).toHaveBeenLastCalledWith('agents', expect.anything());
+    });
+
+    it('chooses nothing when the press sets off upward, as a thumb scrolling from the corner does', () => {
+      const changed = vi.fn<(value: string | null, details: unknown) => void>();
+      const { list, tab } = bar(changed);
+      down(tab('Search'), 280, 745);
+      move(282, 736);
+      // the lens lets go at once and settles back on the tab already chosen
+      expect(list).not.toHaveAttribute('data-lifted');
+      move(250, 600);
+      up(240, 500);
+      expect(changed).not.toHaveBeenCalled();
+      expect(tab('Home')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('chooses nothing once a slide leaves the bar, even if it comes back before letting go', () => {
+      const changed = vi.fn<(value: string | null, details: unknown) => void>();
+      const { list, tab } = bar(changed);
+      down(tab('Home'), 50, 730);
+      move(150, 732);
+      move(260, 690);
+      expect(list).toHaveAttribute('data-lifted');
+      move(270, 650);
+      expect(list).not.toHaveAttribute('data-lifted');
+      move(270, 730);
+      up(270, 730);
+      // nor does the click the browser sends after the press
+      fireEvent.click(tab('Search'), { detail: 1 });
+      expect(changed).not.toHaveBeenCalled();
+      expect(tab('Home')).toHaveAttribute('aria-selected', 'true');
+    });
   });
 });
 

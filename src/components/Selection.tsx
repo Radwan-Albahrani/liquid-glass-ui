@@ -49,6 +49,14 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 // Glisse's springs (stiffness, damping; mass 1): the slide and the lift at rest, and while a finger drags it
 const REST = [1024, 58.9, 676, 47.8] as const;
 const DRAG = [2500, 94, 576, 44.2] as const;
+// Glisse's distances: how far a press moves before it's a drag, and how far past the bar a press still counts
+const SLOP = 6;
+const REACH = 24;
+const within = (event: PointerEvent, box: DOMRect) =>
+  event.clientX >= box.left - REACH &&
+  event.clientX <= box.right + REACH &&
+  event.clientY >= box.top - REACH &&
+  event.clientY <= box.bottom + REACH;
 // how far the lens lifts before it drops under the labels on a light page
 const UNDER = 0.5;
 
@@ -104,6 +112,7 @@ function attach(
   let gesture: {
     id: number;
     x: number;
+    y: number;
     /** The choice pressed, and its middle. */
     pressed: number;
     anchor: number;
@@ -279,6 +288,7 @@ function attach(
     gesture = {
       id: event.pointerId,
       x: event.clientX,
+      y: event.clientY,
       pressed: index,
       anchor: slot(index).center,
       moved: false,
@@ -299,7 +309,17 @@ function attach(
 
   const onPointerMove = (event: PointerEvent) => {
     if (event.pointerId !== gesture?.id) return;
-    if (!gesture.moved && Math.abs(event.clientX - gesture.x) > 6) {
+    const dx = Math.abs(event.clientX - gesture.x);
+    const dy = Math.abs(event.clientY - gesture.y);
+    // a press that sets off up or down is a scroll, and one that leaves the bar chooses nothing: the lens settles
+    // back on the choice already made, and the press's own click is swallowed
+    if ((!gesture.moved && dy > SLOP && dy >= dx) || !within(event, gesture.box)) {
+      release();
+      suppressClick = true;
+      settle();
+      return;
+    }
+    if (!gesture.moved && dx > SLOP) {
       // in a row that scrolls sideways, a touch that moves before it's held scrolls the row
       if (scrolls && event.pointerType === 'touch' && !held(gesture.at, false)) {
         release();
@@ -326,9 +346,8 @@ function attach(
     if (landed && off(landed)) index = active;
     const { moved, box } = gesture;
     release();
-    // a drag selects wherever it leaves the lens, even off the bar; a tap only if it ends on the bar
-    const near = event.clientY >= box.top - 24 && event.clientY <= box.bottom + 24;
-    if (event.type === 'pointerup' && (moved || near)) {
+    // a tap or a drag chooses only if it ends on the bar, as a press that leaves it on the way would have let go
+    if (event.type === 'pointerup' && within(event, box)) {
       // chosen at release, before settling: waiting for the browser's click sends the lens back for a moment
       suppressClick = true;
       // a controlled selection may land after the click: settle on what it is then, or back if it was declined

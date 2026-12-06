@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [Unreleased]
+
+### Fixed
+
+- A tab bar, a segmented control or a row of tabs chose the tab nearest wherever a drag ended, even after the finger
+  had left it: a thumb swiping up from a phone's corner to scroll chose the last tab. A press that sets off up or down
+  past 6px, or leaves the control by more than 24px, now chooses nothing, and the selection settles back. A tap and a
+  slide along the control still choose.
+
 ## [0.3.5] - 2026-12-06
 
 ### Added
