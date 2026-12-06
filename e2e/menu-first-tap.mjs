@@ -90,14 +90,23 @@ for (const [name, options] of devices) {
       const where = offset === null ? 'chip never rehearsed while its menu was open' : `menu ${offset}px off its chip`;
       console.log(`FAIL ${name} run ${run + 1}: ${where}, item chosen ${chosen}`);
     }
-    // opened again, the menu is marked settled only once its morph has finished, and unmarked as it starts to close
+    // opened again while it morphs back, the menu comes back out and is marked settled only once that has finished,
+    // unmarked as it starts to close, and opened again mid-way back once more, it settles again
     if (chosen && run === 0) {
       const again = page.getByRole('button', { name: 'Needs you: Always hide' });
-      if (name === 'phone') await again.tap();
-      else await again.click();
+      const open = () => (name === 'phone' ? again.tap() : again.click());
+      const settles = () =>
+        page
+          .locator('[role="menu"][data-settled]')
+          .waitFor({ timeout: 5000 })
+          .then(
+            () => true,
+            () => false,
+          );
+      await open();
       const menu = page.locator('[role="menu"]');
       const early = await menu.evaluate((el) => el.hasAttribute('data-settled'));
-      await page.locator('[role="menu"][data-settled]').waitFor({ timeout: 5000 });
+      const first = await settles();
       const still = await menu.evaluate(
         (el) =>
           new Promise((resolve) => {
@@ -109,9 +118,13 @@ for (const [name, options] of devices) {
       );
       await page.keyboard.press('Escape');
       const kept = await menu.evaluate((el) => el.hasAttribute('data-settled')).catch(() => false);
-      if (early || !still || kept) {
+      await open();
+      const back = await settles();
+      if (early || !first || !still || kept || !back) {
         failures++;
-        console.log(`FAIL ${name}: data-settled early ${early}, menu still once settled ${still}, kept while closing ${kept}`);
+        console.log(
+          `FAIL ${name}: settled early ${early}, settled ${first}, still once settled ${still}, kept while closing ${kept}, settled when opened mid-way back ${back}`,
+        );
       }
     }
     await page.close();

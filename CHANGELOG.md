@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows [Kee
   its trigger, and loses it as soon as it starts to close, so a test can wait for a still menu before it taps an
   item.
 
+### Fixed
+
+- A menu opened again while it was still morphing back into its button stayed open but invisible: its glass kept
+  running back in. It now comes back out of the button.
+
 ## [0.3.3] - 2026-12-06
 
 ### Fixed

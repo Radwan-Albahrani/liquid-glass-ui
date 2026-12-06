@@ -205,13 +205,15 @@ interface Opener {
   via: 'button' | 'context';
   /** The open card's: runs its glass back into the button as the menu starts to close. */
   close: (() => void) | null;
+  /** The closing card's: runs its glass back out of the button when the menu opens again before it has gone. */
+  reopen: (() => void) | null;
 }
 interface OpenerStore {
   read: () => Opener;
   set: (part: Partial<Opener>) => void;
 }
 function openerStore(): OpenerStore {
-  let now: Opener = { element: null, glyph: null, via: 'button', close: null };
+  let now: Opener = { element: null, glyph: null, via: 'button', close: null, reopen: null };
   return {
     read: () => now,
     set: (part) => {
@@ -232,8 +234,10 @@ export function Menu({ onOpenChange, ...props }: ComponentProps<typeof Root>) {
         {...props}
         onOpenChange={(next, details) => {
           onOpenChange?.(next, details);
-          if (next) setMorph(placement(store));
-          else store.read().close?.();
+          if (next) {
+            setMorph(placement(store));
+            store.read().reopen?.();
+          } else store.read().close?.();
         }}
       />
     </OpenerContext.Provider>
@@ -444,6 +448,7 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
     spring.set(1);
     // called as the menu starts to close; UI SDK keeps the card mounted while an animation on it runs, so a still
     // one as long as the way back holds it there
+    let hold: Animation | null = null;
     opener.set({
       close: () => {
         if (leaving) return;
@@ -451,14 +456,22 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
         card.removeAttribute('data-settled');
         spring.tune(springs.morphBack);
         spring.set(0);
-        card.animate([{ translate: '0 0' }, { translate: '0 0' }], { duration: MORPH_BACK_MS });
+        hold = card.animate([{ translate: '0 0' }, { translate: '0 0' }], { duration: MORPH_BACK_MS });
+      },
+      // opened again mid-way back: the same card stays, so its glass has to come back out
+      reopen: () => {
+        if (!leaving) return;
+        leaving = false;
+        hold?.cancel();
+        spring.tune(springs.morph);
+        spring.set(1);
       },
     });
     return () => {
       removeEventListener('resize', moved);
       removeEventListener('scroll', moved, { capture: true });
       placed.disconnect();
-      opener.set({ close: null });
+      opener.set({ close: null, reopen: null });
       spring.stop();
       fade?.cancel();
       trigger.style.removeProperty('opacity');
