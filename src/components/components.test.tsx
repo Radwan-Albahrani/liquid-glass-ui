@@ -6,7 +6,7 @@ import { Button } from './Button';
 import { CheckboxRow, ChipGroup, RadioGroup, RadioRow } from './Choice';
 import { ConfirmDialog } from './Dialog';
 import { ExpandingSearch, SearchField } from './Field';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from './Menu';
+import { Menu, MenuContent, MenuContextTrigger, MenuItem, MenuTrigger } from './Menu';
 import { SegmentedControl, SegmentedControlItem } from './SegmentedControl';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from './Sheet';
 import { Sidebar, SidebarItem, SidebarNav } from './Sidebar';
@@ -190,6 +190,43 @@ describe('Menu', () => {
     const menu = screen.getByRole('menu');
     await user.click(within(menu).getByRole('menuitem', { name: 'Archive' }));
     expect(archive).toHaveBeenCalled();
+  });
+
+  it('marks the menu settled once its morph has finished, and not before', async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu>
+        <MenuTrigger aria-label="More">…</MenuTrigger>
+        <MenuContent>
+          <MenuItem>Archive</MenuItem>
+        </MenuContent>
+      </Menu>,
+    );
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const menu = screen.getByRole('menu');
+    expect(menu).not.toHaveAttribute('data-settled');
+    await vi.waitFor(() => {
+      expect(menu).toHaveAttribute('data-settled');
+    });
+    await user.keyboard('{Escape}');
+    expect(menu).not.toHaveAttribute('data-settled');
+  });
+
+  it('marks a menu opened from a right-click settled once it has grown', async () => {
+    const user = userEvent.setup();
+    render(
+      <Menu>
+        <MenuContextTrigger>Row</MenuContextTrigger>
+        <MenuContent>
+          <MenuItem>Archive</MenuItem>
+        </MenuContent>
+      </Menu>,
+    );
+    await user.pointer({ keys: '[MouseRight]', target: screen.getByText('Row') });
+    const menu = await screen.findByRole('menu');
+    await vi.waitFor(() => {
+      expect(menu).toHaveAttribute('data-settled');
+    });
   });
 
   it('shows the gliding highlight in a menu that opens after it mounted', async () => {

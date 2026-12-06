@@ -322,7 +322,7 @@ function placement(opener: OpenerStore | undefined): Morph | null {
 /**
  * The glass card, and a highlight that glides between its items. Opened from a glass button it morphs out of the
  * button (see motion/morph.ts) and back into it; from a right-click, a long press or a bare title it grows out of
- * that point.
+ * that point. It carries `data-settled` once it has finished opening, until it starts to close.
  */
 export function MenuContent({
   weight = 'thick',
@@ -400,8 +400,10 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
       if (value >= 1 && !leaving) {
         clear();
         hide(0);
+        card.toggleAttribute('data-settled', true);
         return;
       }
+      card.removeAttribute('data-settled');
       if (leaving && value <= 0) {
         s.opacity = '0';
         c.opacity = '0';
@@ -446,6 +448,7 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
       close: () => {
         if (leaving) return;
         leaving = true;
+        card.removeAttribute('data-settled');
         spring.tune(springs.morphBack);
         spring.set(0);
         card.animate([{ translate: '0 0' }, { translate: '0 0' }], { duration: MORPH_BACK_MS });
@@ -459,8 +462,40 @@ function Card({ weight, morph, children }: { weight: GlassWeight; morph: Morph |
       spring.stop();
       fade?.cancel();
       trigger.style.removeProperty('opacity');
+      card.removeAttribute('data-settled');
     };
   }, [opener, morphing]);
+
+  // Grown from a point, the card is settled once UI SDK has dropped its starting style and the grow has finished.
+  useLayoutEffect(() => {
+    const card = surface.current?.parentElement;
+    if (morphing || !card) return;
+    let round = 0;
+    const opening = () => card.hasAttribute('data-open') && !card.hasAttribute('data-ending-style');
+    const check = () => {
+      const run = ++round;
+      if (!opening()) {
+        card.removeAttribute('data-settled');
+        return;
+      }
+      if (card.hasAttribute('data-starting-style') || card.hasAttribute('data-settled')) return;
+      // a looping animation inside the menu, like a spinner, never finishes
+      const growing = card
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+      void Promise.allSettled(growing.map((animation) => animation.finished)).then(() => {
+        if (run === round && opening() && !card.hasAttribute('data-starting-style')) card.toggleAttribute('data-settled', true);
+      });
+    };
+    const states = new MutationObserver(check);
+    states.observe(card, { attributes: true, attributeFilter: ['data-open', 'data-starting-style', 'data-ending-style'] });
+    check();
+    return () => {
+      round++;
+      states.disconnect();
+      card.removeAttribute('data-settled');
+    };
+  }, [morphing]);
 
   // The card renders where its menu is, so a list reordered around the menu moves the card with it, and the browser
   // takes a moved popover out of the top layer without telling UI SDK: the menu stayed open with nothing shown, and

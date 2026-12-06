@@ -303,6 +303,8 @@ x.set(240); // retarget any time; velocity carries over
   <br><sub>A menu grows out of its trigger on a spring, its highlight glides between items, and it shrinks back on close.</sub>
 </p>
 
+**A settled menu.** An open menu carries `data-settled` on its `role="menu"` element once it has finished growing or morphing out of its trigger, and loses it as soon as it starts to close. A test can wait for `[role="menu"][data-settled]` before it taps an item, so the tap never lands on a menu that is still moving.
+
 **On the compositor.** `springEasing(config)` samples a spring into a CSS `linear()` easing and a duration. Popups, toasts, check marks and disclosure chevrons use these, so they run off the main thread. Only `transform` and `opacity` animate.
 
 **Reduced motion.** Under `prefers-reduced-motion`, springs jump to their end, transitions take no time and the menu highlight becomes a plain fill.

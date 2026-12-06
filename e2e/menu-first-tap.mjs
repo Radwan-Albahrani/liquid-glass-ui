@@ -90,6 +90,30 @@ for (const [name, options] of devices) {
       const where = offset === null ? 'chip never rehearsed while its menu was open' : `menu ${offset}px off its chip`;
       console.log(`FAIL ${name} run ${run + 1}: ${where}, item chosen ${chosen}`);
     }
+    // opened again, the menu is marked settled only once its morph has finished, and unmarked as it starts to close
+    if (chosen && run === 0) {
+      const again = page.getByRole('button', { name: 'Needs you: Always hide' });
+      if (name === 'phone') await again.tap();
+      else await again.click();
+      const menu = page.locator('[role="menu"]');
+      const early = await menu.evaluate((el) => el.hasAttribute('data-settled'));
+      await page.locator('[role="menu"][data-settled]').waitFor({ timeout: 5000 });
+      const still = await menu.evaluate(
+        (el) =>
+          new Promise((resolve) => {
+            const top = el.getBoundingClientRect().top;
+            requestAnimationFrame(() =>
+              resolve(el.firstElementChild.style.cssText === '' && el.getBoundingClientRect().top === top),
+            );
+          }),
+      );
+      await page.keyboard.press('Escape');
+      const kept = await menu.evaluate((el) => el.hasAttribute('data-settled')).catch(() => false);
+      if (early || !still || kept) {
+        failures++;
+        console.log(`FAIL ${name}: data-settled early ${early}, menu still once settled ${still}, kept while closing ${kept}`);
+      }
+    }
     await page.close();
   }
   failures += lost;
