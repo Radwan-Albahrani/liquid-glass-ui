@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.3.2] - 2026-12-06
+
+### Added
+
+- `FullSheet`: a compose screen as Linear's and Mail's are. On a phone it fills the visible part of the screen (the
+  keyboard's top is its foot), with a gray close circle, a centre (the context, such as a board) and an action (send)
+  in its bar; on a desktop it is a centred dialog. Escape and the circle close it, and a field the keyboard covers is
+  brought back into view. `FullSheetDock` keeps a row of chips and keys on its foot, and `ScrollRow` is a row of chips
+  that scrolls sideways under a thumb (or wraps, given `wrap`).
+
 ## [0.3.1] - 2026-12-06
 
 ### Fixed
@@ -223,6 +233,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.3.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.0
 [0.2.9]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.2.9
