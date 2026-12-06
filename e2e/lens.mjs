@@ -44,6 +44,15 @@ async function drag(page, root, from, to, frames) {
   await page.mouse.move(a.x, a.y);
   await page.mouse.down();
   await page.waitForTimeout(350);
+  // the lift is a spring stepped at most 100ms a frame, and WebKit's first lift takes a frame longer than that: the
+  // lens is read once it has lifted, not at a fixed time; one that never lifts is read as it is and fails below
+  await page
+    .waitForFunction(
+      (lens) => parseFloat(document.querySelector(lens)?.style.getPropertyValue('--lg-lift') ?? '') > 0.99,
+      `${root} .lg-tab-lens`,
+      { timeout: 2000 },
+    )
+    .catch(() => undefined);
   const held = await selection(page, root);
   const clip = await page.locator(root).boundingBox();
   const pad = 24;
