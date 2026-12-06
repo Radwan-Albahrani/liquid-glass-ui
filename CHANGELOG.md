@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.3.5] - 2026-12-06
+
+### Added
+
+- `SwipeRow` takes `hover={false}` (and `Row` takes `swipe.hover: false`) for a row that shows a mouse its own
+  controls for its swipe actions: a hover then leaves the row as it is, instead of laying the actions over its end. A
+  key and a screen reader still reach them.
+
+### Fixed
+
+- A swipe action clicked with a mouse stayed over the row's end after the mouse left, held open by the button's
+  focus. Only a key's focus shows the actions now.
+
 ## [0.3.4] - 2026-12-06
 
 ### Added
@@ -255,6 +268,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.3.5]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.5
 [0.3.4]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.4
 [0.3.3]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.2
