@@ -80,7 +80,17 @@ const styles = stylex.create({
     boxShadow: `0 0 0 0.5px ${colors.separator}, 0 10px 30px rgb(0 0 0 / 0.22)`,
   },
   icon: { flexShrink: 0, display: 'inline-flex', fontSize: text.title3 },
-  body: { minWidth: 0, flexGrow: 1, display: 'grid', gap: 2 },
+  // the text and its action share a line while the text keeps room; on a narrow toast the action drops under it
+  main: {
+    minWidth: 0,
+    flexGrow: 1,
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.lg,
+    rowGap: space.md,
+  },
+  body: { minWidth: 0, flexGrow: 1, flexShrink: 1, flexBasis: '10em', display: 'grid', gap: 2 },
   title: { fontSize: text.subhead, fontWeight: 600, color: glass.fg },
   description: { fontSize: text.footnote, color: glass.muted, lineHeight: 1.35 },
   ok: { color: glass.fg },
@@ -112,11 +122,13 @@ export function Toaster({ material = 'glass', ...props }: Omit<ToastRegionProps,
               <Icon name="alert" />
             </span>
           )}
-          <div {...stylex.props(styles.body, styles.tucked)}>
-            <ToastTitle {...stylex.props(styles.title)} />
-            {item.description !== undefined && <ToastDescription {...stylex.props(styles.description)} />}
+          <div {...stylex.props(styles.main)}>
+            <div {...stylex.props(styles.body, styles.tucked)}>
+              <ToastTitle {...stylex.props(styles.title)} />
+              {item.description !== undefined && <ToastDescription {...stylex.props(styles.description)} />}
+            </div>
+            {item.action && <ToastAction {...buttonLook({ variant: 'tinted', size: 'sm', extra: styles.tucked })} />}
           </div>
-          {item.action && <ToastAction {...buttonLook({ variant: 'tinted', size: 'sm', extra: styles.tucked })} />}
           <ToastClose aria-label="Dismiss" {...buttonLook({ variant: 'circle', size: 'sm', bare: true, extra: styles.tucked })}>
             <Icon name="close" size={16} />
           </ToastClose>
