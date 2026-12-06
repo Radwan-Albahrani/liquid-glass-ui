@@ -9,6 +9,7 @@ export * from './components/CommandPalette';
 export * from './components/Dialog';
 export * from './components/Empty';
 export * from './components/Field';
+export * from './components/FullSheet';
 export * from './components/Glass';
 export * from './components/Icon';
 export * from './components/KeyboardToolbar';

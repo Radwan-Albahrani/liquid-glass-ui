@@ -68,6 +68,7 @@ loops except a status that is live.
 | `ChipGroup`, `SegmentedControl`                     | filters and views over the same list                                                                                                                       |
 | `Button`                                            | `filled` (one per screen), `gray`, `plain`, `destructive`; `loading` keeps its name and says it's busy                                                     |
 | `Sheet`, `ConfirmDialog`                            | a task that needs input; a question before something that can't be undone                                                                                  |
+| `FullSheet` (+ `FullSheetDock`, `ScrollRow`)        | writing something new (an issue, a message): the whole screen on a phone with × · context · send on top, its chips and keys docked on the keyboard         |
 | `Toaster`                                           | what just happened, with Undo when it can be undone                                                                                                        |
 | `EmptyState`, `Skeleton`, `SkeletonRows`, `Spinner` | nothing yet; loading in the shape of what's coming; a busy control                                                                                         |
 | `CommandPalette`                                    | search and actions from anywhere (⌘K)                                                                                                                      |
