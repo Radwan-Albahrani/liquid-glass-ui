@@ -34,6 +34,8 @@ import {
   MenuContextTrigger,
   MenuItem,
   MenuItemIcon,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
   Meter,
@@ -590,7 +592,48 @@ export const ENTRIES: Entry[] = [
       </div>
     ),
   },
+  {
+    id: 'chip-menu',
+    title: 'A chip menu in a list',
+    parts: 'menu',
+    render: () => <ChipMenuDemo />,
+  },
 ];
+
+const MODES = ['Show', 'Hide while presenting', 'Always hide'];
+
+// A row's setting picked from a chip's menu, which opens over the rows below it.
+function ChipMenuDemo() {
+  const [mode, setMode] = useState('Show');
+  return (
+    <div {...stylex.props(styles.stack, styles.narrow)}>
+      <Group header="Overview">
+        <Row
+          title="Needs you"
+          trailing={
+            <Menu>
+              <MenuTrigger variant="gray" size="sm" aria-label={`Needs you: ${mode}`}>
+                {mode}
+              </MenuTrigger>
+              <MenuContent align="start">
+                <MenuRadioGroup value={mode} onValueChange={setMode}>
+                  {MODES.map((m) => (
+                    <MenuRadioItem key={m} value={m} closeOnSelect>
+                      {m}
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuContent>
+            </Menu>
+          }
+        />
+        {['Agents', 'Services', 'Storage', 'Backups'].map((item) => (
+          <Row key={item} title={item} value="Shown" />
+        ))}
+      </Group>
+    </div>
+  );
+}
 
 function SettingsDemo() {
   const [on, setOn] = useState(true);

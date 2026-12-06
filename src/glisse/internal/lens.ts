@@ -1051,7 +1051,7 @@ export const over = (control: HTMLElement): string => {
  * drawn on ahead of the first press: inside the control, so that nothing
  * around it gains a sibling; out of reach of pointer, keyboard and screen
  * reader; and nameless and roleless, so that a page that looks controls up,
- * or sends a form, finds only the real one.
+ * sends a form, or anchors a popup to one, finds only the real one.
  */
 const HOOKS = ["data-testid", "data-test-id", "data-test", "data-cy", "data-qa"];
 // Emptied rather than taken off: styles that ask only whether there is one, as a toolbar button's, still lay the copy out as the control.
@@ -1064,6 +1064,8 @@ export function understudy(control: HTMLElement): HTMLElement {
   for (const named of [copy, ...copy.querySelectorAll("*")]) {
     for (const name of ["id", "role", "name", ...HOOKS]) named.removeAttribute(name);
     for (const name of NAMES) if (named.hasAttribute(name)) named.setAttribute(name, "");
+    // Nor a CSS anchor name: a popup anchored to the control (an open menu's) would follow the copy, and jump when it goes.
+    if (named instanceof HTMLElement || named instanceof SVGElement) named.style.setProperty("anchor-name", "none");
   }
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");
