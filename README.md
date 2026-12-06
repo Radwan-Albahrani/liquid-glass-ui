@@ -53,7 +53,7 @@
 Releases are git tags. Install one straight from GitHub, together with the peer dependencies:
 
 ```sh
-bun add github:Radwan-Albahrani/liquid-glass-ui#v0.3.3
+bun add github:Radwan-Albahrani/liquid-glass-ui#v0.3.4
 bun add @ui-sdk/react@0.1.0-beta.19 @ui-sdk/core@0.1.0-beta.19 @stylexjs/stylex@0.19.2 react react-dom
 bun add -d @stylexjs/unplugin@0.19.2
 ```
@@ -62,9 +62,9 @@ bun add -d @stylexjs/unplugin@0.19.2
 <summary>npm, pnpm and Yarn</summary>
 
 ```sh
-npm install github:Radwan-Albahrani/liquid-glass-ui#v0.3.3
-pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.3.3
-yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.3.3
+npm install github:Radwan-Albahrani/liquid-glass-ui#v0.3.4
+pnpm add github:Radwan-Albahrani/liquid-glass-ui#v0.3.4
+yarn add liquid-glass-ui-sdk@github:Radwan-Albahrani/liquid-glass-ui#v0.3.4
 ```
 
 Then add the same peer dependencies and `@stylexjs/unplugin` with your package manager.
