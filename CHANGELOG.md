@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.3.3] - 2026-12-06
+
+### Fixed
+
+- A tap on an item of a chip's menu, while the page's first press was still bringing Glisse in, could be lost: the
+  chip rehearses its first lift on a copy of itself, and the copy took the chip's CSS anchor name with its inline
+  style, so the open menu followed the copy and jumped back when the tap's press took the copy away, letting the
+  release land on the row underneath. The copy now carries no anchor name, and the menu stays on its chip.
+
 ## [0.3.2] - 2026-12-06
 
 ### Added
@@ -233,6 +242,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.3.3]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.3
 [0.3.2]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.2
 [0.3.1]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.1
 [0.3.0]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.0
