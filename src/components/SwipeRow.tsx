@@ -24,9 +24,10 @@ const styles = stylex.create({
     overflow: 'hidden',
     touchAction: 'pan-y',
     minWidth: 0,
-    // a hovered row shows its actions to a mouse (reach reads it)
-    '--lg-swipe-reach': { default: 'inset(50%)', ':hover': { default: 'inset(50%)', [media.hover]: 'none' } },
+    '--lg-swipe-reach': 'inset(50%)',
   },
+  // a hovered row shows its actions to a mouse (reach reads it)
+  hover: { '--lg-swipe-reach': { default: 'inset(50%)', ':hover': { default: 'inset(50%)', [media.hover]: 'none' } } },
   // the actions wait under the row; only the side being revealed shows
   side: {
     position: 'absolute',
@@ -47,7 +48,8 @@ const styles = stylex.create({
     margin: 0,
     padding: 0,
     borderWidth: 0,
-    clipPath: { default: 'var(--lg-swipe-reach, inset(50%))', ':focus-within': 'none' },
+    // a key's focus shows them; a click's does not, so they never stay over the row once the mouse leaves
+    clipPath: { default: 'var(--lg-swipe-reach, inset(50%))', ':has(:focus-visible)': 'none' },
     whiteSpace: 'nowrap',
   },
   action: {
@@ -88,14 +90,17 @@ let openRow: (() => void) | null = null;
 /**
  * Swipe actions on a list row, touch only: drag right for `leading`, left for `trailing`. A short swipe reveals the
  * actions, a long one runs the first. A key, a mouse (on hover) or a screen reader reaches them as buttons after the row.
+ * `hover={false}`: the row shows a mouse its own controls for them, so a hover leaves the row as it is.
  */
 export function SwipeRow({
   leading = [],
   trailing = [],
+  hover = true,
   children,
 }: {
   leading?: SwipeAction[];
   trailing?: SwipeAction[];
+  hover?: boolean;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -238,7 +243,7 @@ export function SwipeRow({
     );
 
   return (
-    <div ref={root} {...stylex.props(styles.root)}>
+    <div ref={root} {...stylex.props(styles.root, hover && styles.hover)}>
       {side(leading, startSide, styles.start)}
       {side(trailing, endSide, styles.end)}
       <div ref={over} {...stylex.props(styles.over)}>

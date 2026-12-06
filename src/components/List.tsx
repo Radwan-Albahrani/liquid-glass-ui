@@ -318,7 +318,7 @@ export type RowProps = Omit<PartProps<'div'>, 'title'> & {
   wrap?: boolean;
   last?: boolean;
   /** Swipe actions on a phone: a shortcut, so what they do must be offered elsewhere too. */
-  swipe?: { leading?: SwipeAction[]; trailing?: SwipeAction[] };
+  swipe?: { leading?: SwipeAction[]; trailing?: SwipeAction[]; hover?: boolean };
 };
 
 /**
@@ -391,7 +391,7 @@ export function Row({
   return (
     <li {...stylex.props(styles.item)}>
       {swipe ? (
-        <SwipeRow leading={swipe.leading} trailing={swipe.trailing}>
+        <SwipeRow leading={swipe.leading} trailing={swipe.trailing} hover={swipe.hover}>
           {row}
         </SwipeRow>
       ) : (

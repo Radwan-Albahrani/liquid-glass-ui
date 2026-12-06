@@ -664,6 +664,14 @@ function SettingsDemo() {
             trailing: [{ label: 'Later', icon: <Icon name="clock" />, tone: 'warn', onAction: () => toast('Moved to later') }],
           }}
         />
+        <Row
+          title="Backups"
+          value="Daily"
+          swipe={{
+            trailing: [{ label: 'Pause', icon: <Icon name="clock" />, tone: 'warn', onAction: () => toast('Paused') }],
+            hover: false,
+          }}
+        />
         <Row title="Syncing" loading />
         <Row variant="destructive" title="Turn all off" />
       </Group>
