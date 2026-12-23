@@ -55,6 +55,7 @@ select {
   -webkit-touch-callout: none;
 }
 /* A closing sheet lets the page take taps at once: on iOS UI SDK makes its full-screen host a scroller that takes them */
-[data-slot='drawer-viewport'][data-closed] {
+[data-slot='drawer-viewport'][data-closed],
+[data-slot='drawer-content'][data-closed] {
   pointer-events: none !important;
 }

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Releases are git tags (`vX.Y.Z`); install one with `bun add github:Radwan-Albahrani/liquid-glass-ui#vX.Y.Z`.
 
+## [0.3.7] - 2026-12-23
+
+### Fixed
+
+- On an iPhone, a swipe on the page right after a `Sheet` was swiped down pulled the sheet back up: UI SDK keeps the
+  sheet open there until it is 120px below the screen, and iOS glides through that stretch slowly. The sheet now closes
+  as soon as it is off the screen and nobody holds it.
+
 ## [0.3.6] - 2026-12-07
 
 ### Fixed
