@@ -18,6 +18,7 @@ import { pressRef } from './press';
 import { GlassLayer, glassHost } from './Glass';
 import { backdrop } from './backdrop';
 import { merge } from './merge';
+import { closeOutOfSight } from './swipedAway';
 
 const styles = stylex.create({
   // an inset floating sheet, as iOS 26 draws one: rounded all round, clear of the screen's edges
@@ -129,6 +130,7 @@ export function SheetContent({
   className,
   style,
   children,
+  ref,
   ...props
 }: SheetContentProps) {
   const solid = material === 'solid';
@@ -138,6 +140,7 @@ export function SheetContent({
       <ContentPart
         initialFocus={initialFocus}
         {...props}
+        ref={usePressRef(closeOutOfSight, ref)}
         {...merge(stylex.props(!solid && glassHost, styles.sheet, solid && styles.solid), { className, style })}
       >
         {!solid && <GlassLayer weight="thick" />}
