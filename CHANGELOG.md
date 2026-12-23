@@ -285,6 +285,7 @@ First release.
 - A contrast test that holds text on glass to 4.5:1 in both themes, solid surfaces under `prefers-contrast: more`, and no motion under `prefers-reduced-motion`.
 - A catalogue, a demo app and a one-component harness, published to GitHub Pages.
 
+[0.3.7]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.7
 [0.3.6]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.6
 [0.3.5]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.5
 [0.3.4]: https://github.com/Radwan-Albahrani/liquid-glass-ui/releases/tag/v0.3.4
